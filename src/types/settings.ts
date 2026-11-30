@@ -19,6 +19,8 @@ export interface Settings {
   responseLayout: 'bottom' | 'right'
   /** Extension only: send the browser's cookies with Workspace requests */
   sendCookies: boolean
+  /** 0 = no timeout */
+  defaultTimeoutMs: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -36,4 +38,5 @@ export const DEFAULT_SETTINGS: Settings = {
   preserveLog: false,
   responseLayout: 'bottom',
   sendCookies: false,
+  defaultTimeoutMs: 0,
 }

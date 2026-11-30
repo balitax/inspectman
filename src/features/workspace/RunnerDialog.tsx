@@ -15,7 +15,7 @@ const num = 'h-7 w-20 rounded-md border border-border bg-bg px-2 text-xs tabular
 
 function Runner({ collectionId, folder }: { collectionId: string; folder?: string[] }) {
   const col = useWorkspaceStore((s) => s.collections.find((c) => c.id === collectionId))
-  const requests = useMemo(() => (col?.requests ?? []).filter((r) => !folder || isInFolder(r, folder)), [col, folder])
+  const requests = useMemo(() => (col?.requests ?? []).filter((r) => (r.kind ?? 'http') === 'http' && (!folder || isInFolder(r, folder))), [col, folder])
   const [selected, setSelected] = useState<Set<string>>(() => new Set(requests.map((r) => r.id)))
   const [iterations, setIterations] = useState(1)
   const [delayMs, setDelayMs] = useState(0)

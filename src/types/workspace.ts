@@ -9,7 +9,28 @@ export interface KV {
   fileId?: string
 }
 export type BodyType = 'none' | 'json' | 'text' | 'xml' | 'html' | 'urlencoded' | 'formdata'
-export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey'
+export type AuthType = 'inherit' | 'none' | 'bearer' | 'basic' | 'apikey' | 'digest' | 'awsv4' | 'oauth2'
+
+export interface AwsAuth { accessKey: string; secretKey: string; sessionToken: string; region: string; service: string }
+export type OAuthGrant = 'client_credentials' | 'password' | 'authorization_code'
+export interface OAuthConfig {
+  grant: OAuthGrant
+  tokenUrl: string
+  authUrl: string
+  clientId: string
+  clientSecret: string
+  scope: string
+  username: string
+  password: string
+  usePkce: boolean
+  /** Where the client credentials go when asking for a token */
+  clientAuth: 'header' | 'body'
+  headerPrefix: string
+  accessToken: string
+  refreshToken: string
+  /** epoch ms */
+  expiresAt?: number
+}
 
 export interface Auth {
   type: AuthType
@@ -18,6 +39,8 @@ export interface Auth {
   password: string
   keyName: string
   keyValue: string
+  aws?: AwsAuth
+  oauth?: OAuthConfig
 }
 
 /** An editable request, as in a Postman tab. Supports {{variables}} in url, headers, body and auth. */
@@ -34,6 +57,12 @@ export interface RequestDraft {
   /** multipart/form-data fields (text or file) */
   multipart?: KV[]
   auth: Auth
+  /** 'http' (default), 'ws' (WebSocket) or 'sse' (Server-Sent Events) */
+  kind?: 'http' | 'ws' | 'sse'
+  /** WebSocket subprotocols, comma separated */
+  wsProtocols?: string
+  /** Per-request settings */
+  settings?: { timeoutMs?: number }
   /** Saved example responses */
   examples?: Example[]
   /** Assertions evaluated after each send */

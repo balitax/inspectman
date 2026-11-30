@@ -56,10 +56,14 @@
 
 **Build and send**
 - Request tabs, method and URL bar with `{{variable}}` highlighting, params synced with the URL, headers, and bodies in JSON, text, XML, HTML, `form-data` (with file upload) or `x-www-form-urlencoded`.
-- Auth: inherit from collection, Bearer, Basic, API key.
+- Auth: inherit from collection, Bearer, Basic, **Digest**, API key, **OAuth 2.0** (client credentials, password, authorization code with PKCE, automatic refresh) and **AWS Signature v4**.
+- Per-request **timeout**, with a global default.
+- **WebSocket** and **Server-Sent Events** clients: connect, send, filter and download message logs.
 - Collections with nested folders, drag and drop, duplicate and rename; collection-level auth, variables and scripts.
 - Environments, collection variables, globals and dynamic variables (`{{$guid}}`, `{{$timestamp}}`, `{{$randomEmail}}` ...).
 - Code snippets for cURL, JavaScript (`fetch`, `axios`), Python, Go, PHP, Swift and Kotlin.
+- Generate **API documentation** from a collection (Markdown or a self-contained HTML page), with secrets masked.
+- **Backup and restore** of your whole workspace, with optional credential redaction.
 
 **Test and automate**
 - Declarative **Tests** (status, time, size, header, body, JSON value) and **Save to variable** to chain requests, no scripting required.
@@ -99,6 +103,14 @@
     <td width="50%"><img src="docs/screenshots/assistant.png" alt="AI assistant with quick actions" /><br /><sub><b>AI assistant.</b> Bring your own key; context is masked and previewable.</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/screenshots/websocket.png" alt="WebSocket client with sent and received messages" /><br /><sub><b>WebSocket.</b> Connect, send with <code>{{variables}}</code>, inspect every message.</sub></td>
+    <td width="50%"><img src="docs/screenshots/sse.png" alt="Server-Sent Events stream" /><br /><sub><b>Server-Sent Events.</b> Live event stream with named events, custom headers and auth.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/oauth.png" alt="OAuth 2.0 configuration with an access token" /><br /><sub><b>OAuth 2.0.</b> Get a token once; it is refreshed automatically on Send.</sub></td>
+    <td width="50%"><img src="docs/screenshots/backup.png" alt="Data and backup settings" /><br /><sub><b>Backup and restore.</b> Export, merge or replace your workspace; credentials are opt-in.</sub></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="docs/screenshots/tests.png" alt="Declarative tests and results" /><br /><sub><b>Declarative tests.</b> Assertions without writing code.</sub></td>
     <td width="50%"><img src="docs/screenshots/workspace-light.png" alt="Workspace in light theme" /><br /><sub><b>Light and dark themes.</b> System, dark or light.</sub></td>
   </tr>
@@ -135,6 +147,7 @@ npm install
 |---|---|---|
 | Send requests | Subject to CORS; browser-forbidden headers are dropped | No CORS limit; `Cookie`, `Origin`, `Referer` and `User-Agent` can be set |
 | Capture a page's traffic | No (history is what you send, plus HAR import) | Yes, in the DevTools panel |
+| WebSocket handshake headers and auth | No (browser limitation; use a URL token or subprotocol) | Yes |
 | Cookie manager | No | Yes |
 | Scripts | Yes | Yes |
 
@@ -184,11 +197,13 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 | Format | Import | Export |
 |---|---|---|
 | cURL | Paste into the URL bar, or *Import cURL...* | Copy as cURL |
-| Postman Collection v2.0 / v2.1 | Yes, with folders, auth, variables and scripts | Yes (v2.1) |
+| Postman Collection v2.0 / v2.1 | Yes, with folders, auth (incl. Digest, AWS, OAuth 2.0), variables and scripts | Yes (v2.1; WebSocket/SSE requests are skipped) |
 | Postman Environment | Yes | Yes |
 | OpenAPI 3 / Swagger 2 (JSON or YAML) | Yes | |
 | HAR 1.2 | Yes (History) | Yes (History) |
+| Collection documentation | | Markdown, HTML |
 | Run results | | JSON |
+| Whole workspace backup | JSON (merge or replace) | JSON |
 
 ## AI assistant (bring your own key)
 
@@ -210,13 +225,15 @@ Use it to explain a request, diagnose a failure, generate a mock rule or TypeScr
 ## Privacy & security
 
 - **Local-first.** Collections, environments, mocks, settings and history are stored in your browser. History keeps the 200 most recent requests with bodies truncated at 100 KB; DevTools captures are never persisted.
-- **API keys** are stored in `localStorage` unencrypted unless you turn off *Remember API keys* (then they live in memory only).
+- **API keys** are stored in `localStorage` unencrypted unless you turn off *Remember API keys* (then they live in memory only). OAuth tokens are stored with the request or collection they belong to.
+- **Backups** exclude credentials (tokens, passwords, secret variables) unless you opt in, and never contain AI API keys. Generated documentation never prints secrets.
 - **Sandboxed scripts.** No network access from inside the VM; imported scripts are off until you enable them.
 - **Masking.** Authorization and Cookie headers and sensitive JSON fields can be masked in the UI; AI context is always masked.
 - **Extension permissions**, and why:
   - `host_permissions: <all_urls>`: send requests to any host without CORS.
-  - `declarativeNetRequest`: set headers browsers normally forbid (`Cookie`, `Origin`, `Referer`, `User-Agent`).
+  - `declarativeNetRequest`: set headers browsers normally forbid (`Cookie`, `Origin`, `Referer`, `User-Agent`), and send custom headers and `Authorization` on WebSocket handshakes.
   - `cookies`: the cookie manager and the optional *Send browser cookies* setting.
+  - `identity`: the OAuth 2.0 authorization-code sign-in window (`chrome.identity.launchWebAuthFlow`).
   - CSP `wasm-unsafe-eval`: lets the script sandbox use WebAssembly. Without it, scripts fall back to a slower JavaScript engine.
 
 ## Keyboard shortcuts
@@ -237,9 +254,11 @@ src/
   adapters/     request-source.ts, chrome-source.ts   the seam between the UI and wherever requests come from
   components/   layout, navigation, request-list, request-detail, json-viewer, charts, dialogs, ui
   features/     workspace, requests (history), statistics, mocks, assistant, settings
-  stores/       Zustand stores: workspace, request (history), mock, settings, ai, console, ui, toast
+  stores/       Zustand stores: workspace, request (history), realtime, mock, settings, ai, console, ui, toast
   lib/
-    client/     build, send, runner, assertions, codegen, curl/postman/openapi import, postman export
+    client/     build, send, runner, assertions, codegen, docs, curl/postman/openapi import, postman export
+    auth/       digest, AWS SigV4, OAuth 2.0 (PKCE), MD5
+    realtime/   Server-Sent Events parser
     script/     QuickJS engine and the guest runtime that implements pm.*
     ai/         providers and context building
   extension/    background service worker, DevTools page
@@ -258,11 +277,12 @@ Stack: React 19, TypeScript (strict), Vite, Tailwind CSS, Zustand, Recharts, Luc
 
 ## Roadmap
 
+Done recently: OAuth 2.0, Digest and AWS Signature v4 · WebSocket and Server-Sent Events · workspace backup/restore · request timeouts · generated API docs.
+
 - [ ] `pm.sendRequest` and bundled lodash, CryptoJS and moment for scripts
 - [ ] Run the script engine in a Web Worker for hard timeouts
-- [ ] OAuth 2.0, Digest and AWS Signature auth
-- [ ] WebSocket and Server-Sent Events
-- [ ] Workspace backup and restore (export and import everything)
+- [ ] gRPC-Web (native gRPC is not possible from a browser)
+- [ ] Hawk and NTLM auth
 - [ ] Automated test suite and CI
 
 ## Contributing

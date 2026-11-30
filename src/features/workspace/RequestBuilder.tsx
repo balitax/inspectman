@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Braces, Code2, Loader2, Save, Send, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { METHOD_TEXT } from '@/components/ui/Badges'
-import { Input, Segmented, Select, Textarea } from '@/components/ui/Controls'
+import { Field, Input, Segmented, Select, Textarea } from '@/components/ui/Controls'
 import { Tabs, type TabDef } from '@/components/ui/Tabs'
 import { VarInput } from '@/components/ui/VarInput'
 import { useCopy } from '@/hooks/use-copy'
@@ -14,6 +14,7 @@ import { CodeDialog } from './CodeDialog'
 import { unresolvedVars } from '@/lib/client/vars'
 import { tryParseJson } from '@/lib/formatting'
 import { cn } from '@/lib/utils'
+import { useSettingsStore } from '@/stores/settings-store'
 import { toast } from '@/stores/toast-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { HttpMethod } from '@/types/request'
@@ -24,7 +25,7 @@ import { TestsEditor } from './TestsEditor'
 import { FormDataEditor } from './FormDataEditor'
 import { KeyValueEditor } from './KeyValueEditor'
 
-type Section = 'params' | 'headers' | 'body' | 'auth' | 'scripts' | 'tests'
+type Section = 'params' | 'headers' | 'body' | 'auth' | 'scripts' | 'tests' | 'settings'
 const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 const HEADER_NAMES = ['Accept', 'Accept-Language', 'Authorization', 'Cache-Control', 'Content-Type', 'If-None-Match', 'Origin', 'X-API-Key', 'X-Request-ID']
 
@@ -37,6 +38,7 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
   const cancel = useWorkspaceStore((s) => s.cancel)
   const { vars, auth: inheritedAuth } = useRequestContext(tab.collectionId)
   const [codeOpen, setCodeOpen] = useState(false)
+  const defaultTimeout = useSettingsStore((s) => s.defaultTimeoutMs)
   const collection = useWorkspaceStore((s) => s.collections.find((c) => c.id === tab.collectionId))
   const [section, setSection] = useState<Section>('params')
   const copy = useCopy()
@@ -52,6 +54,7 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
     { id: 'body', label: 'Body', badge: d.bodyType !== 'none' ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="has body" /> : null },
     { id: 'scripts', label: 'Scripts', badge: (d.preScript?.trim() || d.testScript?.trim()) ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="has scripts" /> : null },
     { id: 'tests', label: 'Tests', badge: count((d.tests ?? []).filter((t) => t.enabled).length + (d.extract ?? []).filter((x) => x.enabled).length) },
+    { id: 'settings', label: 'Settings', badge: d.settings?.timeoutMs ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="custom settings" /> : null },
     { id: 'auth', label: 'Auth', badge: d.auth.type !== 'none' && d.auth.type !== 'inherit' ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="auth configured" /> : null },
   ]
 
@@ -148,7 +151,15 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
         )}
         {section === 'scripts' && <ScriptsEditor pre={d.preScript ?? ''} test={d.testScript ?? ''} onPre={(preScript) => patch({ preScript })} onTest={(testScript) => patch({ testScript })} collectionScriptsOff={collection?.scriptsEnabled === false && !!(d.preScript?.trim() || d.testScript?.trim() || collection.preScript?.trim() || collection.testScript?.trim())} hasCollectionScripts={!!(collection?.preScript?.trim() || collection?.testScript?.trim())} />}
         {section === 'tests' && <TestsEditor tests={d.tests ?? []} extract={d.extract ?? []} onTests={(tests) => patch({ tests })} onExtract={(extract) => patch({ extract })} />}
-        {section === 'auth' && <div className="p-3"><AuthEditor auth={d.auth} allowInherit={!!tab.collectionId} onChange={(auth) => patch({ auth })} /></div>}
+        {section === 'settings' && (
+          <div className="max-w-md space-y-3 p-3">
+            <Field label="Request timeout (ms)" hint={`0 uses the default from Settings (${defaultTimeout ? `${defaultTimeout} ms` : 'no timeout'}). The request is aborted and reported as timed out when exceeded.`}>
+              {(id) => <Input id={id} type="number" min={0} step={500} value={d.settings?.timeoutMs ?? 0} onChange={(e) => patch({ settings: { ...d.settings, timeoutMs: Math.max(0, Number(e.target.value) || 0) } })} className="w-40 tabular-nums" />}
+            </Field>
+            <p className="text-2xs text-muted">Redirects are always followed — browsers don’t expose the redirect response itself.</p>
+          </div>
+        )}
+        {section === 'auth' && <div className="p-3"><AuthEditor auth={d.auth} allowInherit={!!tab.collectionId} vars={vars} onChange={(auth) => patch({ auth })} /></div>}
       </div>
       <CodeDialog open={codeOpen} onClose={() => setCodeOpen(false)} resolved={codeOpen ? safeResolve() : null} />
     </div>

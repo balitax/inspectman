@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { Braces, Check, PlayCircle, ChevronRight, Copy, Download, FileCode2, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
-import { MethodBadge, StatusBadge } from '@/components/ui/Badges'
+import { Braces, Cable, Check, FileText, PlayCircle, Radio, ChevronRight, Copy, Download, FileCode2, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
+import { MethodBadge, StatusBadge, requestLabel } from '@/components/ui/Badges'
 import { IconButton } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
 import { Menu, type MenuItem } from '@/components/ui/Menu'
@@ -10,6 +10,7 @@ import { draftToCurl } from '@/lib/client/curl'
 import { buildTree, folderOf, titleOf, type FolderNode } from '@/lib/client/folders'
 import { draftFromHttpRequest } from '@/lib/client/from-request'
 import { parseImportFile } from '@/lib/client/import'
+import { collectionToHtml, collectionToMarkdown } from '@/lib/client/docs'
 import { toPostmanCollection } from '@/lib/client/postman-export'
 import { download } from '@/lib/export'
 import { cn } from '@/lib/utils'
@@ -61,13 +62,13 @@ function RequestRow({ r, collectionId, depth }: { r: RequestDraft; collectionId:
     <li draggable onDragStart={(e) => { e.dataTransfer.setData(DND, JSON.stringify({ colId: collectionId, reqId: r.id })); e.dataTransfer.effectAllowed = 'move' }}
       className={cn('group flex items-center pr-1', r.id === activeTabId ? 'bg-primary/10' : 'hover:bg-elevated/70')}>
       <button onClick={() => openSaved(collectionId, r.id)} style={{ paddingLeft: 12 + depth * 12 + 16 }} className="flex min-w-0 flex-1 items-center gap-2 py-1 pr-1 text-left text-xs" title={r.url}>
-        <MethodBadge method={r.method} className="min-w-[40px] text-[9.5px]" />
+        <MethodBadge method={requestLabel(r) as never} className="min-w-[40px] text-[9.5px]" />
         <span className="truncate">{title}</span>
       </button>
       <span className="opacity-0 focus-within:opacity-100 group-hover:opacity-100">
         <More label={`Actions for ${title}`} items={[
           { label: 'Duplicate', icon: <Copy className="h-3.5 w-3.5" />, onSelect: () => duplicateRequest(collectionId, r.id) },
-          { label: 'Copy as cURL', icon: <Braces className="h-3.5 w-3.5" />, onSelect: () => { const c = draftToCurl(r, vars, auth); if (c) void copy(c, 'cURL command copied') } },
+          ...((r.kind ?? 'http') === 'http' ? [{ label: 'Copy as cURL', icon: <Braces className="h-3.5 w-3.5" />, onSelect: () => { const c = draftToCurl(r, vars, auth); if (c) void copy(c, 'cURL command copied') } }] : []),
           { label: 'Delete', icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: () => deleteRequest(collectionId, r.id) },
         ]} />
       </span>
@@ -153,9 +154,13 @@ function CollectionRow({ c, q, onSettings, onRun }: { c: Collection; q: string; 
           <span className="opacity-0 focus-within:opacity-100 group-hover:opacity-100">
             <More label={`Actions for collection ${c.name}`} items={[
               { label: 'Add request', icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => addRequestTo(c.id) },
+              { label: 'Add WebSocket', icon: <Cable className="h-3.5 w-3.5" />, onSelect: () => addRequestTo(c.id, undefined, 'ws') },
+              { label: 'Add SSE stream', icon: <Radio className="h-3.5 w-3.5" />, onSelect: () => addRequestTo(c.id, undefined, 'sse') },
               { label: 'Run collection…', icon: <PlayCircle className="h-3.5 w-3.5" />, onSelect: () => onRun({ collectionId: c.id }) },
               { label: 'Settings (auth, variables)…', icon: <Settings2 className="h-3.5 w-3.5" />, onSelect: () => onSettings(c.id) },
               { label: 'Rename', icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => { setName(c.name); setEditing(true) } },
+              { label: 'Export docs (Markdown)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.md`, collectionToMarkdown(c), 'text/markdown'); toast.success(`Documentation exported for “${c.name}”`) } },
+              { label: 'Export docs (HTML page)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.html`, collectionToHtml(c), 'text/html'); toast.success(`Documentation exported for “${c.name}”`) } },
               { label: 'Export (Postman v2.1)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.postman_collection.json`, JSON.stringify(toPostmanCollection(c), null, 2), 'application/json'); toast.success(`Exported “${c.name}”`) } },
               { label: 'Delete collection', icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: () => deleteCollection(c.id) },
             ]} />

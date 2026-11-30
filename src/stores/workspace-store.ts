@@ -2,11 +2,12 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { defaultCollections, defaultEnvironments } from '@/data/default-workspace'
 import { evaluateAssertions, extractValue } from '@/lib/client/assertions'
+import { acquireTokenSilently, canFetchSilently, tokenNeedsRefresh } from '@/lib/auth/oauth'
 import { buildResolved, kv, newDraft, parseQuery } from '@/lib/client/build'
 import { executeRequest, SendError } from '@/lib/client/send'
 import { diffVars, getScriptBackend, runScripts, type ScriptContext, type ScriptResult } from '@/lib/script/engine'
 import { tryParseJson } from '@/lib/formatting'
-import { explainUrlVariables, unresolvedVars } from '@/lib/client/vars'
+import { explainUrlVariables, resolveVars, unresolvedVars } from '@/lib/client/vars'
 import { folderOf, isInFolder, titleOf } from '@/lib/client/folders'
 import { uid } from '@/lib/utils'
 import type { HttpRequest } from '@/types/request'
@@ -36,10 +37,12 @@ interface WorkspaceState {
   // tabs
   openDraft: (draft: RequestDraft, collectionId?: string) => string
   openSaved: (collectionId: string, requestId: string) => void
-  newTab: () => string
+  newTab: (kind?: RequestDraft['kind']) => string
   closeTab: (id: string) => void
   setActiveTab: (id: string) => void
   updateDraft: (id: string, patch: Partial<RequestDraft>) => void
+  /** Update a request's auth without marking the tab as having unsaved changes (e.g. a refreshed OAuth token). */
+  setDraftAuthSilently: (id: string, auth: Auth) => void
   // collections
   saveTab: (id: string, collectionId: string, name?: string) => void
   createCollection: (name: string) => Collection
@@ -47,7 +50,7 @@ interface WorkspaceState {
   addEnvironmentFull: (e: Environment) => void
   renameCollection: (id: string, name: string) => void
   deleteCollection: (id: string) => void
-  addRequestTo: (collectionId: string, folder?: string[]) => void
+  addRequestTo: (collectionId: string, folder?: string[], kind?: RequestDraft['kind']) => void
   updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'auth' | 'variables' | 'preScript' | 'testScript' | 'scriptsEnabled'>>) => void
   duplicateRequest: (collectionId: string, requestId: string) => void
   moveRequest: (fromCollectionId: string, requestId: string, toCollectionId: string, folder: string[]) => void
@@ -201,6 +204,27 @@ export async function runDraft(d0: RequestDraft, collectionId: string | undefine
     consoleLog({ level: 'error', title: `${label} — not sent`, detail: urlProblem })
     return { error: urlProblem, errorKind: 'variables', tests: [], extracted: [], warnings: [], nextRequest }
   }
+  // OAuth 2.0: fetch or refresh the access token if it's missing/expired and we can do that without user interaction.
+  let sendDraft = d
+  let inheritedAuth = ctx.auth
+  const effAuth = d.auth.type === 'inherit' ? ctx.auth : d.auth
+  if (effAuth?.type === 'oauth2' && effAuth.oauth) {
+    const o = effAuth.oauth
+    if (tokenNeedsRefresh(o) && canFetchSilently(o)) {
+      try {
+        const t = await acquireTokenSilently(o, (x) => resolveVars(x, vars))
+        const newAuth: Auth = { ...effAuth, oauth: { ...o, accessToken: t.accessToken, refreshToken: t.refreshToken ?? o.refreshToken, expiresAt: t.expiresAt } }
+        if (d.auth.type === 'oauth2') { sendDraft = { ...d, auth: newAuth }; useWorkspaceStore.getState().setDraftAuthSilently(d.id, newAuth) }
+        else if (collectionId) { inheritedAuth = newAuth; useWorkspaceStore.getState().updateCollection(collectionId, { auth: newAuth }) }
+        log('info', `[${title}] OAuth 2.0 access token ${o.accessToken ? 'refreshed' : 'obtained'}`)
+      } catch (e) {
+        const msg = `OAuth 2.0: ${e instanceof Error ? e.message : 'could not get an access token'}`
+        log('error', `[${title}] ${msg}`)
+        return { error: msg, errorKind: 'script', tests: [], extracted: [], warnings: [], nextRequest }
+      }
+    } else if (!o.accessToken) log('warn', `[${title}] OAuth 2.0: no access token yet — use “Get New Access Token” in the Auth tab`)
+  }
+
   const texts = [d.url, d.body, ...(d.multipart ?? []).map((m) => m.key + m.value), ...d.form.map((f) => f.key + f.value), ...d.headers.filter((h) => h.enabled).map((h) => h.key + h.value), d.auth.token, d.auth.keyValue, d.auth.username, d.auth.password]
   const missing = unresolvedVars(texts.join('\n'), vars)
   const warnings = missing.length ? [`Unresolved variable${missing.length > 1 ? 's' : ''}: ${missing.map((m) => `{{${m}}}`).join(', ')} — select an environment that defines ${missing.length > 1 ? 'them' : 'it'}`] : []
@@ -208,7 +232,9 @@ export async function runDraft(d0: RequestDraft, collectionId: string | undefine
 
   let request: HttpRequest
   try {
-    request = await executeRequest(buildResolved(d, vars, ctx.auth), useMockStore.getState().rules, opts.signal, { sendCookies: useSettingsStore.getState().sendCookies })
+    const resolved = buildResolved(sendDraft, vars, inheritedAuth)
+    if (!resolved.timeoutMs) resolved.timeoutMs = useSettingsStore.getState().defaultTimeoutMs || undefined
+    request = await executeRequest(resolved, useMockStore.getState().rules, opts.signal, { sendCookies: useSettingsStore.getState().sendCookies })
   } catch (e) {
     const cancelled = e instanceof DOMException && e.name === 'AbortError'
     const error = cancelled ? 'Request cancelled.' : e instanceof SendError ? e.message : 'Unexpected error while sending the request.'
@@ -287,7 +313,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         const r = get().collections.find((c) => c.id === collectionId)?.requests.find((x) => x.id === requestId)
         if (r) get().openDraft(r, collectionId)
       },
-      newTab: () => get().openDraft(newDraft()),
+      newTab: (kind) => get().openDraft(newDraft(kind === 'ws' || kind === 'sse' ? { kind, url: kind === 'ws' ? 'wss://' : '' } : {})),
       closeTab: (id) => {
         controllers.get(id)?.abort()
         set((s) => {
@@ -303,6 +329,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       setActiveTab: (id) => set({ activeTabId: id }),
       updateDraft: (id, patch) => set((s) => ({ tabs: s.tabs.map((t) => (t.draft.id === id ? { ...t, draft: { ...t.draft, ...patch }, dirty: true } : t)) })),
 
+      setDraftAuthSilently: (id, auth) => set((s) => ({
+        tabs: s.tabs.map((t) => (t.draft.id === id ? { ...t, draft: { ...t.draft, auth } } : t)),
+        collections: s.collections.map((c) => ({ ...c, requests: c.requests.map((r) => (r.id === id ? { ...r, auth } : r)) })),
+      })),
       saveTab: (id, collectionId, name) => {
         const tab = get().tabs.find((t) => t.draft.id === id)
         if (!tab) return
@@ -335,8 +365,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         toast.info(`Deleted collection “${col.name}”`, { label: 'Undo', onClick: () => get().restoreCollection(col) })
       },
       restoreCollection: (c) => set((s) => ({ collections: [...s.collections, c] })),
-      addRequestTo: (collectionId, folder) => {
-        const d = newDraft({ name: 'New request', folder })
+      addRequestTo: (collectionId, folder, kind) => {
+        const d = newDraft({ name: kind === 'ws' ? 'New WebSocket' : kind === 'sse' ? 'New stream' : 'New request', folder, ...(kind === 'ws' || kind === 'sse' ? { kind, url: kind === 'ws' ? 'wss://' : '' } : {}) })
         set((s) => ({ collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: [...c.requests, d] } : c)) }))
         get().openDraft(d, collectionId)
       },

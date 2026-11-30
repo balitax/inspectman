@@ -2,6 +2,7 @@ import { uid } from '@/lib/utils'
 import { tryParseJson } from '@/lib/formatting'
 import type { HttpMethod } from '@/types/request'
 import type { Auth, Collection, Environment, KV, RequestDraft } from '@/types/workspace'
+import { emptyOAuth } from '@/lib/auth/oauth'
 import { emptyAuth, kv, newDraft } from './build'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -30,7 +31,19 @@ function parseAuth(a: J): { auth: Auth; queryParam?: KV } | undefined {
       if (param(a.apikey, 'in') === 'query') return { auth, queryParam: kv(name, value) }
       return { auth: { ...auth, type: 'apikey', keyName: name, keyValue: value } }
     }
-    default: return undefined // oauth2, digest, awsv4… not supported
+    case 'digest': return { auth: { ...auth, type: 'digest', username: param(a.digest, 'username'), password: param(a.digest, 'password') } }
+    case 'awsv4': return { auth: { ...auth, type: 'awsv4', aws: { accessKey: param(a.awsv4, 'accessKey'), secretKey: param(a.awsv4, 'secretKey'), sessionToken: param(a.awsv4, 'sessionToken'), region: param(a.awsv4, 'region') || 'us-east-1', service: param(a.awsv4, 'service') || 'execute-api' } } }
+    case 'oauth2': {
+      const g = param(a.oauth2, 'grant_type') || 'authorization_code'
+      const grant = g === 'client_credentials' ? 'client_credentials' : g === 'password_credentials' ? 'password' : g.startsWith('authorization_code') ? 'authorization_code' : undefined
+      if (!grant) return undefined // implicit etc.
+      return { auth: { ...auth, type: 'oauth2', oauth: {
+        ...emptyOAuth(), grant, usePkce: g === 'authorization_code_with_pkce', tokenUrl: param(a.oauth2, 'accessTokenUrl'), authUrl: param(a.oauth2, 'authUrl'),
+        clientId: param(a.oauth2, 'clientId'), clientSecret: param(a.oauth2, 'clientSecret'), scope: param(a.oauth2, 'scope'), username: param(a.oauth2, 'username'), password: param(a.oauth2, 'password'),
+        clientAuth: param(a.oauth2, 'client_authentication') === 'body' ? 'body' : 'header', headerPrefix: param(a.oauth2, 'headerPrefix') || 'Bearer', accessToken: param(a.oauth2, 'accessToken'),
+      } } }
+    }
+    default: return undefined // hawk, ntlm… not supported
   }
 }
 

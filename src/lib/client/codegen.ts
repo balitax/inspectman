@@ -24,6 +24,8 @@ const fileName = (f: { fileName?: string }) => f.fileName ?? 'file'
 export function curlCommand(r: Resolved): string {
   const parts = [`curl ${sq(r.url)}`]
   if (r.method !== 'GET') parts.push(`-X ${r.method}`)
+  if (r.signing?.type === 'digest') parts.push('--digest', `-u ${sq(`${r.signing.username}:${r.signing.password}`)}`)
+  if (r.signing?.type === 'aws') parts.push(`--aws-sigv4 ${sq(`aws:amz:${r.signing.region}:${r.signing.service}`)}`, `--user ${sq(`${r.signing.accessKey}:${r.signing.secretKey}`)}`, ...(r.signing.sessionToken ? [`-H ${sq(`x-amz-security-token: ${r.signing.sessionToken}`)}`] : []))
   for (const h of hdrs(r)) parts.push(`-H ${sq(`${h.name}: ${h.value}`)}`)
   if (r.multipart) for (const f of r.multipart) parts.push(`-F ${sq(f.kind === 'file' ? `${f.key}=@${fileName(f)}` : `${f.key}=${f.value}`)}`)
   else if (r.body) parts.push(`--data-raw ${sq(isJsonBody(r) ? JSON.stringify(JSON.parse(r.body)) : r.body)}`)

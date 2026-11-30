@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BarChart3, CornerDownLeft, FileText, FolderOpen, History, Moon, PanelBottom, Plus, Search, Send, Settings, Shuffle, SquareTerminal, Sparkles, Sun, Trash2, Globe, Cookie } from 'lucide-react'
+import { BarChart3, Cable, CornerDownLeft, Radio, FileText, FolderOpen, History, Moon, PanelBottom, Plus, Search, Send, Settings, Shuffle, SquareTerminal, Sparkles, Sun, Trash2, Globe, Cookie } from 'lucide-react'
 import { MethodBadge } from '@/components/ui/Badges'
 import { folderOf, titleOf } from '@/lib/client/folders'
 import { cookiesAvailable } from '@/lib/cookies'
@@ -41,6 +41,8 @@ function useItems(): Item[] {
 
     if (!isDevtools) {
       items.push({ id: 'new-request', group: 'Actions', label: 'New request', icon: <Plus className={ic} />, run: () => { go('workspace'); newTab() } })
+      items.push({ id: 'new-ws', group: 'Actions', label: 'New WebSocket request', icon: <Cable className={ic} />, run: () => { go('workspace'); newTab('ws') } })
+      items.push({ id: 'new-sse', group: 'Actions', label: 'New SSE stream', icon: <Radio className={ic} />, run: () => { go('workspace'); newTab('sse') } })
       items.push({ id: 'toggle-console', group: 'Actions', label: consoleStore.open ? 'Hide console' : 'Show console', icon: <SquareTerminal className={ic} />, run: () => { go('workspace'); consoleStore.setOpen(!consoleStore.open) } })
       items.push({ id: 'layout', group: 'Actions', label: layout === 'bottom' ? 'Show response on the right' : 'Show response below the request', icon: <PanelBottom className={ic} />, run: () => setSetting('responseLayout', layout === 'bottom' ? 'right' : 'bottom') })
     }

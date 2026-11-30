@@ -6,6 +6,9 @@ import type { MockRule } from '@/types/mock'
 import type { Header, HttpRequest, RequestTiming } from '@/types/request'
 import type { Resolved } from './build'
 import { getFile } from './files'
+import { applyHeaderRule } from './dnr'
+import { digestAuthorization, parseDigestChallenge } from '@/lib/auth/digest'
+import { signAwsV4 } from '@/lib/auth/aws'
 
 export class SendError extends Error {}
 
@@ -27,25 +30,11 @@ function resourceTiming(url: string, t0: number, duration: number): { timing: Re
   }
 }
 
-// Headers a page-level fetch() may not set. Extensions can still send them via declarativeNetRequest.
+// Headers a page-level fetch() may not set. Extensions can still send them via declarativeNetRequest (see dnr.ts).
 const RESTRICTED = new Set(['cookie', 'user-agent', 'origin', 'referer'])
-let ruleSeq = 1000
 
-/** Temporarily installs a session rule that sets restricted headers on requests this extension makes to `url`. Returns a cleanup fn. */
 async function applyRestrictedHeaders(url: string, headers: Header[]): Promise<() => Promise<void>> {
-  const special = headers.filter((h) => RESTRICTED.has(h.name.toLowerCase()))
-  if (!isExtension || !special.length || !chrome.declarativeNetRequest?.updateSessionRules) return async () => {}
-  const id = ++ruleSeq
-  try {
-    await chrome.declarativeNetRequest.updateSessionRules({
-      addRules: [{
-        id, priority: 1,
-        action: { type: 'modifyHeaders', requestHeaders: special.map((h) => ({ header: h.name, operation: 'set', value: h.value })) },
-        condition: { urlFilter: `|${url}|`, resourceTypes: ['xmlhttprequest'], initiatorDomains: [chrome.runtime.id] },
-      }],
-    } as unknown as chrome.declarativeNetRequest.UpdateRuleOptions)
-  } catch { return async () => {} }
-  return async () => { try { await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [id] }) } catch { /* ignore */ } }
+  return (await applyHeaderRule(url, headers.filter((h) => RESTRICTED.has(h.name.toLowerCase())), 'xmlhttprequest')).cleanup
 }
 
 /** Performs a real fetch() — or, when an enabled mock rule matches, returns the mock locally without touching the network. */
@@ -56,7 +45,7 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   const path = u.pathname + u.search
   // History keeps a readable summary of multipart bodies (files can't be stored).
   const summary = req.multipart?.map((f) => `${f.key}=${f.kind === 'file' ? `@${f.fileName ?? 'file'}` : f.value}`).join('\n')
-  const common = { id: uid('req'), method: req.method, url: u.href, host: u.host, path, resourceType: 'fetch' as const, startedAt, requestHeaders: req.headers, requestBody: req.body ?? (summary ? `[multipart/form-data]\n${summary}` : undefined) }
+  const common: { id: string; method: Resolved['method']; url: string; host: string; path: string; resourceType: 'fetch'; startedAt: number; requestHeaders: Header[]; requestBody: string | undefined } = { id: uid('req'), method: req.method, url: u.href, host: u.host, path, resourceType: 'fetch' as const, startedAt, requestHeaders: req.headers, requestBody: req.body ?? (summary ? `[multipart/form-data]\n${summary}` : undefined) }
 
   const rule = rules.find((r) => ruleMatches(r, { method: req.method, url: u.href, path }))
   if (rule) {
@@ -82,23 +71,57 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
     reqBody = fd
   }
 
-  const headers = new Headers()
-  for (const h of req.headers) { try { headers.append(h.name, h.value) } catch { /* invalid header name/value: skip */ } }
+  // Credentials that depend on the final request: AWS SigV4 is computed up front, Digest after the server's challenge.
+  let sendHeaders = req.headers
+  if (req.signing?.type === 'aws') {
+    const s = req.signing
+    if (!s.accessKey || !s.secretKey || !s.region || !s.service) throw new SendError('AWS Signature needs an access key, secret key, region and service (Auth tab).')
+    const signed = await signAwsV4({ method: req.method, url: u.href, headers: req.headers, body: req.multipart ? 'UNSIGNED-PAYLOAD' : req.body, accessKey: s.accessKey, secretKey: s.secretKey, sessionToken: s.sessionToken || undefined, region: s.region, service: s.service })
+    sendHeaders = [...req.headers.filter((h) => !/^(authorization|x-amz-date|x-amz-security-token|x-amz-content-sha256)$/i.test(h.name)), ...signed.headers]
+  }
+  common.requestHeaders = sendHeaders
 
-  const cleanup = await applyRestrictedHeaders(u.href, req.headers)
+  // Our own abort controller so we can add a timeout on top of the caller's cancel signal.
+  const ctl = new AbortController()
+  let timedOut = false
+  const onAbort = () => ctl.abort()
+  signal?.addEventListener('abort', onAbort, { once: true })
+  const timer = req.timeoutMs && req.timeoutMs > 0 ? setTimeout(() => { timedOut = true; ctl.abort() }, req.timeoutMs) : undefined
+  const attempt = async (hdrs: Header[]): Promise<Response> => {
+    const headers = new Headers()
+    for (const h of hdrs) { try { headers.append(h.name, h.value) } catch { /* invalid header name/value: skip */ } }
+    const cleanup = await applyRestrictedHeaders(u.href, hdrs)
+    try {
+      return await fetch(u.href, { method: req.method, headers, body: reqBody, signal: ctl.signal, cache: 'no-store', credentials: opts.sendCookies ? 'include' : 'omit' })
+    } finally { await cleanup() }
+  }
+
   const t0 = performance.now()
   let res: Response
+  let buf: ArrayBuffer
   try {
-    res = await fetch(u.href, { method: req.method, headers, body: reqBody, signal, cache: 'no-store', credentials: opts.sendCookies ? 'include' : 'omit' })
+    res = await attempt(sendHeaders)
+    if (req.signing?.type === 'digest' && res.status === 401) {
+      const challenge = parseDigestChallenge(res.headers.get('www-authenticate'))
+      if (challenge) {
+        await res.arrayBuffer() // drain the 401 so the connection can be reused
+        const authorization = await digestAuthorization({ challenge, method: req.method, uri: u.pathname + u.search, username: req.signing.username, password: req.signing.password, body: req.body })
+        sendHeaders = [...req.headers.filter((h) => h.name.toLowerCase() !== 'authorization'), { name: 'Authorization', value: authorization }]
+        common.requestHeaders = sendHeaders
+        res = await attempt(sendHeaders)
+      }
+    }
+    buf = await res.arrayBuffer()
   } catch (e) {
+    if (timedOut) throw new SendError(`Request timed out after ${req.timeoutMs} ms.`)
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new SendError(isExtension
       ? `Could not get a response from ${u.host}. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.`
       : `Could not get a response from ${u.host}. The server may be unreachable, or the browser blocked the request (CORS / mixed content).`)
   } finally {
-    await cleanup()
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
   }
-  const buf = await res.arrayBuffer()
   const duration = Math.max(1, Math.round(performance.now() - t0))
   const contentType = res.headers.get('content-type') ?? undefined
   const textual = !buf.byteLength || !contentType || TEXTUAL.test(contentType)

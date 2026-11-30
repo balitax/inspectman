@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Switch, Textarea } from '@/components/ui/Controls'
 import { Dialog } from '@/components/ui/Dialog'
+import { useActiveVars } from '@/hooks/use-vars'
 import { emptyAuth } from '@/lib/client/build'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { AuthEditor } from './AuthEditor'
@@ -11,6 +12,7 @@ function Body({ id }: { id: string }) {
   const col = useWorkspaceStore((s) => s.collections.find((c) => c.id === id))
   const update = useWorkspaceStore((s) => s.updateCollection)
   const [name, setName] = useState(col?.name ?? '')
+  const vars = useActiveVars(id)
   if (!col) return null
   return (
     <div className="space-y-5">
@@ -18,7 +20,7 @@ function Body({ id }: { id: string }) {
       <section>
         <h3 className="mb-1 text-xs font-semibold">Authorization</h3>
         <p className="mb-2 text-xs text-muted">Requests set to “Inherit auth from collection” use this.</p>
-        <AuthEditor auth={col.auth ?? { ...emptyAuth(), type: 'none' }} onChange={(auth) => update(id, { auth })} />
+        <AuthEditor auth={col.auth ?? { ...emptyAuth(), type: 'none' }} vars={vars} onChange={(auth) => update(id, { auth })} />
       </section>
       <section>
         <h3 className="mb-1 text-xs font-semibold">Variables</h3>

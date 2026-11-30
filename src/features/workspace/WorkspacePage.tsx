@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Send } from 'lucide-react'
+import { ChevronDown, Plus, Send } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Menu } from '@/components/ui/Menu'
 import { EmptyState } from '@/components/ui/States'
 import { useElementWidth } from '@/hooks/use-element-width'
 import { useResizable } from '@/hooks/use-resizable'
 import { cn } from '@/lib/utils'
 import { useSettingsStore } from '@/stores/settings-store'
 import { useConsoleStore } from '@/stores/console-store'
+import { useRealtimeStore } from '@/stores/realtime-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
+import { newRequestItems } from './new-request-items'
+import { RealtimePanel } from './RealtimePanel'
 import { RequestBuilder } from './RequestBuilder'
 import { ResponsePanel } from './ResponsePanel'
 import { SaveDialog } from './SaveDialog'
@@ -58,7 +62,12 @@ export function WorkspacePage() {
       const mod = e.metaKey || e.ctrlKey
       const id = useWorkspaceStore.getState().activeTabId
       if (!mod || !id) return
-      if (e.key === 'Enter') { e.preventDefault(); void send(id) }
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        const kind = useWorkspaceStore.getState().tabs.find((t) => t.draft.id === id)?.draft.kind
+        if (kind === 'ws' || kind === 'sse') void useRealtimeStore.getState().connect(id)
+        else void send(id)
+      }
       else if (e.key.toLowerCase() === 's') { e.preventDefault(); save(id) }
     }
     document.addEventListener('keydown', onKey)
@@ -70,7 +79,9 @@ export function WorkspacePage() {
       {sidebarOpen && <aside aria-label="Collections and history" className="w-[250px] shrink-0 border-r border-border"><Sidebar /></aside>}
       <div className="flex min-w-0 flex-1 flex-col">
         <TabsBar sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((o) => !o)} onRequestClose={requestClose} />
-        {tab ? (
+        {tab && (tab.draft.kind === 'ws' || tab.draft.kind === 'sse') ? (
+          <div className="min-h-0 flex-1 overflow-hidden"><RealtimePanel key={tab.draft.id} tab={tab} onSave={() => save(tab.draft.id)} /></div>
+        ) : tab ? (
           <div ref={areaRef} className={cn('flex min-h-0 flex-1', sideBySide ? 'flex-row' : 'flex-col')}>
             <section aria-label="Request" className="min-h-0 min-w-0 flex-1 overflow-hidden">
               <RequestBuilder key={tab.draft.id} tab={tab} sending={!!responses[tab.draft.id]?.sending} onSend={() => void send(tab.draft.id)} onSave={() => save(tab.draft.id)} />
@@ -85,7 +96,7 @@ export function WorkspacePage() {
           </div>
         ) : (
           <EmptyState icon={<Send className="h-5 w-5" />} title="No request open" description="Create a request or open one from a collection to get started."
-            action={<Button variant="primary" onClick={newTab}><Plus className="h-3.5 w-3.5" />New request</Button>} />
+            action={<Menu label="New request" align="left" items={newRequestItems(newTab)} trigger={({ toggle, ref, ...aria }) => <Button ref={ref} variant="primary" onClick={toggle} {...aria}><Plus className="h-3.5 w-3.5" />New request<ChevronDown className="h-3.5 w-3.5" /></Button>} />} />
         )}
         {consoleOpen && (
           <>

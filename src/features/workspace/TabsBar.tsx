@@ -1,5 +1,6 @@
 import { PanelBottom, PanelLeft, PanelRight, Plus, SquareTerminal, X } from 'lucide-react'
-import { METHOD_TEXT } from '@/components/ui/Badges'
+import { METHOD_TEXT, requestLabel } from '@/components/ui/Badges'
+import { Menu } from '@/components/ui/Menu'
 import { IconButton } from '@/components/ui/Button'
 import { titleOf } from '@/lib/client/folders'
 import { cn } from '@/lib/utils'
@@ -7,9 +8,13 @@ import { useConsoleStore } from '@/stores/console-store'
 import { useSettingsStore } from '@/stores/settings-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { Tab } from '@/types/workspace'
+import { newRequestItems } from './new-request-items'
 
 export const tabTitle = (t: Tab) => {
   if (t.draft.name) return titleOf(t.draft)
+  if (t.draft.kind === 'ws' || t.draft.kind === 'sse') {
+    try { const u = new URL(t.draft.url.replace(/\{\{[^}]+\}\}/g, 'x')); return u.host + (u.pathname !== '/' ? u.pathname : '') } catch { return t.draft.kind === 'ws' ? 'New WebSocket' : 'New stream' }
+  }
   try { return new URL(t.draft.url.replace(/\{\{[^}]+\}\}/g, 'x')).pathname || 'Untitled request' } catch { return t.draft.url || 'Untitled request' }
 }
 
@@ -30,7 +35,7 @@ export function TabsBar({ onToggleSidebar, sidebarOpen, onRequestClose }: { onTo
             <div key={t.draft.id} className={cn('group relative flex h-9 max-w-[200px] shrink-0 items-center border-r border-border', active ? 'bg-bg' : 'hover:bg-elevated/60')}>
               {active && <span className="absolute inset-x-0 top-0 h-0.5 bg-primary" />}
               <button role="tab" aria-selected={active} onClick={() => setActiveTab(t.draft.id)} className="flex min-w-0 items-center gap-1.5 pl-3 pr-1 text-xs">
-                <span className={cn('font-mono text-[10px] font-semibold', METHOD_TEXT[t.draft.method])}>{t.draft.method}</span>
+                <span className={cn('font-mono text-[10px] font-semibold', METHOD_TEXT[requestLabel(t.draft)])}>{requestLabel(t.draft)}</span>
                 <span className={cn('truncate', active ? 'text-fg' : 'text-muted')}>{tabTitle(t)}</span>
               </button>
               <span className="relative mx-1 flex h-5 w-5 shrink-0 items-center justify-center">
@@ -41,7 +46,7 @@ export function TabsBar({ onToggleSidebar, sidebarOpen, onRequestClose }: { onTo
           )
         })}
       </div>
-      <IconButton label="New request" tipSide="left" className="mx-1" onClick={newTab}><Plus className="h-4 w-4" /></IconButton>
+      <Menu label="New request" items={newRequestItems(newTab)} trigger={({ toggle, ref, ...aria }) => <IconButton ref={ref} label="New request" tipSide="left" className="mx-1" onClick={toggle} {...aria}><Plus className="h-4 w-4" /></IconButton>} />
       <span className="relative">
         <IconButton label="Console" tipSide="left" className="mr-1" active={consoleOpen} onClick={() => setConsoleOpen(!consoleOpen)}><SquareTerminal className="h-4 w-4" /></IconButton>
         {consoleErrors > 0 && <span className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-[14px] rounded-full bg-danger px-1 text-center text-[9px] font-semibold leading-[14px] text-white">{consoleErrors > 9 ? '9+' : consoleErrors}</span>}

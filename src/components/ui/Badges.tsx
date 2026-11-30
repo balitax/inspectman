@@ -9,13 +9,18 @@ const METHOD_STYLES: Record<string, string> = {
   PATCH: 'text-violet bg-violet/10',
   DELETE: 'text-danger bg-danger/10',
   ANY: 'text-muted bg-elevated',
+  WS: 'text-[rgb(20_184_166)] bg-[rgb(20_184_166)]/10',
+  SSE: 'text-[rgb(20_184_166)] bg-[rgb(20_184_166)]/10',
 }
 
 export const METHOD_TEXT: Record<string, string> = {
-  GET: 'text-info', POST: 'text-success', PUT: 'text-warning', PATCH: 'text-violet', DELETE: 'text-danger', HEAD: 'text-muted', OPTIONS: 'text-muted',
+  WS: 'text-[rgb(20_184_166)]', SSE: 'text-[rgb(20_184_166)]', GET: 'text-info', POST: 'text-success', PUT: 'text-warning', PATCH: 'text-violet', DELETE: 'text-danger', HEAD: 'text-muted', OPTIONS: 'text-muted',
 }
 
-export function MethodBadge({ method, className }: { method: HttpMethod | 'ANY'; className?: string }) {
+/** Label shown for a request: its HTTP method, or WS / SSE for realtime requests. */
+export const requestLabel = (r: { method: string; kind?: 'http' | 'ws' | 'sse' }) => (r.kind === 'ws' ? 'WS' : r.kind === 'sse' ? 'SSE' : r.method)
+
+export function MethodBadge({ method, className }: { method: HttpMethod | 'ANY' | 'WS' | 'SSE'; className?: string }) {
   return (
     <span className={cn('inline-flex h-[18px] min-w-[46px] items-center justify-center rounded px-1.5 font-mono text-[10.5px] font-semibold tracking-wide', METHOD_STYLES[method] ?? METHOD_STYLES.ANY, className)}>
       {method}

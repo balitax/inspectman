@@ -44,7 +44,12 @@ export function paramsFromUrl(url: string, old: KV[]): KV[] {
 /* ---------- resolve a draft into something sendable ---------- */
 
 export interface MultipartField { key: string; kind: 'text' | 'file'; value: string; fileName?: string; fileId?: string }
-export interface Resolved { method: HttpMethod; url: string; headers: Header[]; body?: string; multipart?: MultipartField[] }
+/** Credentials that must be applied at send time (they depend on the final request / a server challenge). */
+export type Signing =
+  | { type: 'digest'; username: string; password: string }
+  | { type: 'aws'; accessKey: string; secretKey: string; sessionToken: string; region: string; service: string }
+
+export interface Resolved { method: HttpMethod; url: string; headers: Header[]; body?: string; multipart?: MultipartField[]; signing?: Signing; timeoutMs?: number }
 
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
 const RAW_TYPES: Record<string, string> = { json: 'application/json', text: 'text/plain', xml: 'application/xml', html: 'text/html' }
@@ -61,6 +66,10 @@ export function buildResolved(d: RequestDraft, vars: Record<string, string>, inh
   if (a.type === 'bearer' && a.token && !has('Authorization')) headers.push({ name: 'Authorization', value: `Bearer ${r(a.token)}` })
   if (a.type === 'basic' && (a.username || a.password) && !has('Authorization')) headers.push({ name: 'Authorization', value: `Basic ${b64(`${r(a.username)}:${r(a.password)}`)}` })
   if (a.type === 'apikey' && a.keyName && !has(a.keyName)) headers.push({ name: r(a.keyName), value: r(a.keyValue) })
+  if (a.type === 'oauth2' && a.oauth?.accessToken && !has('Authorization')) headers.push({ name: 'Authorization', value: `${r(a.oauth.headerPrefix || 'Bearer')} ${a.oauth.accessToken}` })
+  let signing: Signing | undefined
+  if (a.type === 'digest' && (a.username || a.password)) signing = { type: 'digest', username: r(a.username), password: r(a.password) }
+  if (a.type === 'awsv4' && a.aws) signing = { type: 'aws', accessKey: r(a.aws.accessKey), secretKey: r(a.aws.secretKey), sessionToken: r(a.aws.sessionToken), region: r(a.aws.region), service: r(a.aws.service) }
 
   let body: string | undefined
   let multipart: MultipartField[] | undefined
@@ -81,5 +90,5 @@ export function buildResolved(d: RequestDraft, vars: Record<string, string>, inh
     if (body !== undefined && !has('Content-Type'))
       headers.push({ name: 'Content-Type', value: RAW_TYPES[d.bodyType] ?? 'application/x-www-form-urlencoded' })
   }
-  return { method: d.method, url, headers, body, multipart }
+  return { method: d.method, url, headers, body, multipart, signing, timeoutMs: d.settings?.timeoutMs }
 }
