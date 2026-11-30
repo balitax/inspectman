@@ -47,7 +47,7 @@ export function SettingsPage() {
               { value: 'light', label: <><Sun className="h-3 w-3" />Light</> },
             ]} />
           </Row>
-          <Row title="Default landing page" hint="The page shown when Inspectly opens.">
+          <Row title="Default landing page" hint="The page shown when Inspectman opens.">
             <Select aria-label="Default landing page" value={s.landingPage} onChange={(e) => s.set('landingPage', e.target.value as LandingPage)}>
               <option value="workspace">Workspace</option><option value="requests">History</option><option value="statistics">Statistics</option><option value="mocks">Mocks</option><option value="assistant">Assistant</option><option value="settings">Settings</option>
             </Select>
@@ -77,9 +77,9 @@ export function SettingsPage() {
         <AiSettings />
 
         <Section title="About">
-          <Row title="Inspectly Web" hint={TAGLINE}><span className="mono rounded bg-elevated px-2 py-1">v{APP_VERSION}</span></Row>
+          <Row title="Inspectman Web" hint={TAGLINE}><span className="mono rounded bg-elevated px-2 py-1">v{APP_VERSION}</span></Row>
           <div className="px-4 py-3 text-xs leading-5 text-muted">
-            A developer-first HTTP inspection tool: lightweight, private, and minimal. Build, send and inspect HTTP requests from your browser, like Postman — with collections, environments, mocks and an AI assistant. Requests are sent directly from your browser (subject to CORS) and nothing passes through an Inspectly server. It shares its product identity with the Inspectly iOS app.
+            A developer-first HTTP inspection tool: lightweight, private, and minimal. Build, send and inspect HTTP requests from your browser, like Postman — with collections, environments, mocks and an AI assistant. Requests are sent directly from your browser (subject to CORS) and nothing passes through an Inspectman server. It shares its product identity with the Inspectly iOS app.
           </div>
           <div className="flex flex-wrap gap-2 px-4 py-3">
             <a href={GITHUB_URL} target="_blank" rel="noreferrer"><Button size="sm"><ExternalLink className="h-3.5 w-3.5" />GitHub repository</Button></a>

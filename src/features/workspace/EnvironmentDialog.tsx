@@ -10,14 +10,19 @@ import { useUiStore } from '@/stores/ui-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { KeyValueEditor } from './KeyValueEditor'
 
+const GLOBALS = '__globals__'
+
 export function EnvironmentDialog() {
   const open = useUiStore((s) => s.envDialog)
   const setOpen = useUiStore((s) => s.setEnvDialog)
   const { environments, activeEnvId, addEnvironment, updateEnvironment, deleteEnvironment, setActiveEnv } = useWorkspaceStore()
   const [selected, setSelected] = useState<string | null>(null)
 
-  useEffect(() => { if (open) setSelected((s) => (s && environments.some((e) => e.id === s) ? s : activeEnvId ?? environments[0]?.id ?? null)) }, [open, environments, activeEnvId])
+  useEffect(() => { if (open) setSelected((s) => (s === GLOBALS || (s && environments.some((e) => e.id === s)) ? s : activeEnvId ?? environments[0]?.id ?? null)) }, [open, environments, activeEnvId])
   const env = environments.find((e) => e.id === selected)
+  const globals = useWorkspaceStore((s) => s.globals)
+  const setGlobals = useWorkspaceStore((s) => s.setGlobals)
+  const showGlobals = selected === GLOBALS
 
   return (
     <Dialog open={open} onClose={() => setOpen(false)} title="Environments" className="w-[min(760px,calc(100vw-24px))]"
@@ -25,6 +30,7 @@ export function EnvironmentDialog() {
       footer={<Button variant="primary" onClick={() => setOpen(false)}>Done</Button>}>
       <div className="grid min-h-[300px] gap-4 sm:grid-cols-[200px_1fr]">
         <div className="space-y-1">
+          <button onClick={() => setSelected(GLOBALS)} className={cn('flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs', showGlobals ? 'bg-elevated font-medium' : 'text-muted hover:bg-elevated/60 hover:text-fg')}>Globals</button>
           {environments.map((e) => (
             <button key={e.id} onClick={() => setSelected(e.id)} className={cn('flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs', e.id === selected ? 'bg-elevated font-medium' : 'text-muted hover:bg-elevated/60 hover:text-fg')}>
               <span className="truncate">{e.name || 'Untitled'}</span>
@@ -33,7 +39,12 @@ export function EnvironmentDialog() {
           ))}
           <Button size="sm" variant="ghost" className="w-full justify-start" onClick={() => setSelected(addEnvironment())}><Plus className="h-3.5 w-3.5" />New environment</Button>
         </div>
-        {env ? (
+        {showGlobals ? (
+          <div className="min-w-0 space-y-3">
+            <p className="text-xs text-muted">Global variables are available everywhere, at the lowest priority (collection variables and the active environment override them). Scripts can read and write them with <span className="mono">pm.globals</span>.</p>
+            <div className="rounded-lg border border-border"><KeyValueEditor label="Global variables" rows={globals} onChange={setGlobals} keyPlaceholder="Variable" valuePlaceholder="Value" /></div>
+          </div>
+        ) : env ? (
           <div className="min-w-0 space-y-3">
             <div className="flex items-center gap-2">
               <Input aria-label="Environment name" value={env.name} onChange={(e) => updateEnvironment(env.id, { name: e.target.value })} />

@@ -1,4 +1,5 @@
 import { runDraft } from '@/stores/workspace-store'
+import { titleOf } from './folders'
 import type { RequestDraft, TestResult } from '@/types/workspace'
 
 export interface RunOptions {
@@ -33,20 +34,32 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((res) => { c
 /** Runs the selected requests in order, `iterations` times. Reports each result as it completes. */
 export async function runCollection(opts: RunOptions, onResult: (r: RunResult) => void, signal: AbortSignal): Promise<{ stopped: boolean }> {
   let n = 0
+  const limit = Math.max(opts.requests.length * opts.iterations * 25, 50) // guards pm.setNextRequest loops
   for (let it = 0; it < opts.iterations; it++) {
     const row = opts.data?.length ? opts.data[it % opts.data.length] : undefined
-    for (const req of opts.requests) {
+    let i = 0
+    while (i < opts.requests.length) {
+      const req = opts.requests[i]
       if (signal.aborted) return { stopped: true }
-      const out = await runDraft(req, opts.collectionId, { signal, extraVars: row })
+      if (n >= limit) return { stopped: true }
+      const out = await runDraft(req, opts.collectionId, { signal, extraVars: row, iteration: { index: it, count: opts.iterations } })
       if (signal.aborted && out.error === 'Request cancelled.') return { stopped: true }
       const result: RunResult = {
-        key: `${it}-${req.id}-${n++}`, iteration: it + 1, requestId: req.id, name: req.name || req.url || 'Untitled', method: req.method,
+        key: `${it}-${req.id}-${n++}`, iteration: it + 1, requestId: req.id, name: titleOf(req) || req.url || 'Untitled', method: req.method,
         url: out.request?.url ?? req.url, status: out.request?.status, duration: out.request?.duration, size: out.request?.size,
         error: out.error, tests: out.tests, mocked: !!out.request?.mockedBy,
       }
       onResult(result)
       if (opts.stopOnFailure && resultFailed(result)) return { stopped: true }
       if (opts.delayMs > 0) await wait(opts.delayMs, signal)
+      // pm.setNextRequest('name') jumps; pm.setNextRequest(null) ends the run.
+      if (out.nextRequest) {
+        if (out.nextRequest.name === null) return { stopped: false }
+        const j = opts.requests.findIndex((r) => r.name === out.nextRequest!.name || titleOf(r) === out.nextRequest!.name)
+        i = j >= 0 ? j : i + 1
+        continue
+      }
+      i++
     }
   }
   return { stopped: false }

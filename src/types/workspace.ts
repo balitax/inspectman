@@ -40,6 +40,9 @@ export interface RequestDraft {
   tests?: Assertion[]
   /** Values saved into variables after each send */
   extract?: Extraction[]
+  /** Postman-style scripts (run in an isolated QuickJS sandbox) */
+  preScript?: string
+  testScript?: string
   /** Folder path inside the collection, e.g. ["Users", "Admin"] */
   folder?: string[]
 }
@@ -66,6 +69,11 @@ export interface Collection {
   auth?: Auth
   /** Collection variables (environment variables win over these) */
   variables?: KV[]
+  /** Scripts that run before/after every request in the collection */
+  preScript?: string
+  testScript?: string
+  /** false = scripts are stored but never run (default for imported collections that contain scripts) */
+  scriptsEnabled?: boolean
 }
 export interface Environment { id: string; name: string; vars: KV[] }
 
@@ -84,5 +92,5 @@ export interface ResponseState {
   extracted?: Extracted[]
   error?: string
   /** Set when the error is about variables, so the UI can offer to open the environment editor */
-  errorKind?: 'variables'
+  errorKind?: 'variables' | 'script'
 }

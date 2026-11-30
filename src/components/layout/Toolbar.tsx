@@ -28,7 +28,7 @@ export function Toolbar() {
     <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-surface px-3">
       <div className="flex items-center gap-2">
         <Logo />
-        <span className="text-[13px] font-semibold tracking-tight">Inspectly</span>
+        <span className="text-[13px] font-semibold tracking-tight">Inspectman</span>
       </div>
       <div className="ml-auto flex items-center gap-0.5">
         <EnvironmentSelect />

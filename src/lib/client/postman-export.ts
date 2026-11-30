@@ -41,10 +41,16 @@ function bodyOut(d: RequestDraft): J {
   }
 }
 
+const eventsOut = (pre?: string, test?: string): J[] => [
+  ...(pre?.trim() ? [{ listen: 'prerequest', script: { type: 'text/javascript', exec: pre.split('\n') } }] : []),
+  ...(test?.trim() ? [{ listen: 'test', script: { type: 'text/javascript', exec: test.split('\n') } }] : []),
+]
+
 function itemOut(d: RequestDraft): J {
   const auth = authOut(d.auth)
   return {
     name: titleOf(d) || d.url || 'Untitled',
+    ...(d.preScript?.trim() || d.testScript?.trim() ? { event: eventsOut(d.preScript, d.testScript) } : {}),
     request: { method: d.method, header: kvOut(d.headers), body: bodyOut(d), url: urlOut(d), ...(auth ? { auth } : {}) },
     response: (d.examples ?? []).map((e) => ({ name: e.name, status: e.statusText, code: e.status, header: e.headers.map((h) => ({ key: h.name, value: h.value })), body: e.body, originalRequest: undefined })),
   }
@@ -61,11 +67,12 @@ export function toPostmanCollection(c: Collection): J {
     info: { _postman_id: uid('pm'), name: c.name, schema: SCHEMA },
     item: tree(buildTree(c.requests)),
     ...(auth ? { auth } : {}),
+    ...(c.preScript?.trim() || c.testScript?.trim() ? { event: eventsOut(c.preScript, c.testScript) } : {}),
     ...(c.variables?.length ? { variable: c.variables.filter((v) => v.key).map((v) => ({ key: v.key, value: v.value, ...(v.enabled ? {} : { disabled: true }) })) } : {}),
   }
 }
 
 export const toPostmanEnvironment = (e: Environment): J => ({
-  id: uid('pm'), name: e.name, _postman_variable_scope: 'environment', _postman_exported_using: 'Inspectly',
+  id: uid('pm'), name: e.name, _postman_variable_scope: 'environment', _postman_exported_using: 'Inspectman',
   values: e.vars.filter((v) => v.key).map((v) => ({ key: v.key, value: v.value, type: 'default', enabled: v.enabled })),
 })

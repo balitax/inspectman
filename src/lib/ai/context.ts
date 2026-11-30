@@ -38,7 +38,7 @@ export function describeTraffic(requests: HttpRequest[]): string {
   ].join('\n')
 }
 
-const BASE = `You are Inspectly Assistant, an expert HTTP/API debugging aide embedded in a network inspector for web developers. Be concise, concrete and technical. Use Markdown with short sections and bullet points; put code in fenced blocks with a language tag. Never invent data that is not in the context; say what is missing. Sensitive values were masked (••••••••) before reaching you — do not ask for them.`
+const BASE = `You are Inspectman Assistant, an expert HTTP/API debugging aide embedded in a network inspector for web developers. Be concise, concrete and technical. Use Markdown with short sections and bullet points; put code in fenced blocks with a language tag. Never invent data that is not in the context; say what is missing. Sensitive values were masked (••••••••) before reaching you — do not ask for them.`
 
 export function buildSystemPrompt(kind: ContextKind, ctx: { request?: HttpRequest; requests: HttpRequest[] }): string {
   if (kind === 'request' && ctx.request) return `${BASE}\n\nThe user is inspecting this captured request:\n\n${describeRequest(ctx.request)}`

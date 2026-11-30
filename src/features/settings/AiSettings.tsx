@@ -45,7 +45,7 @@ export function AiSettings() {
     <section className="rounded-xl border border-border bg-surface">
       <header className="border-b border-border px-4 py-3">
         <h2 className="text-sm font-semibold">AI Assistant</h2>
-        <p className="mt-0.5 text-xs text-muted">Bring your own key. Requests go straight from your browser to the provider — Inspectly has no server in between.</p>
+        <p className="mt-0.5 text-xs text-muted">Bring your own key. Requests go straight from your browser to the provider — Inspectman has no server in between.</p>
       </header>
       <div className="divide-y divide-border/60">
         <Row title="Provider">

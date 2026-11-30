@@ -50,7 +50,7 @@ export function ResponsePanel({ tabId, state }: { tabId: string; state?: Respons
           <p className="mt-1.5 text-sm">{state.error}</p>
           {state.errorKind === 'variables' && <Button size="sm" className="mt-3" onClick={() => setEnvDialog(true)}>Open environments</Button>}
           {state.error.includes('CORS') && !isExtension && (
-            <p className="mt-2 text-xs text-muted">Web pages can only call servers that send CORS headers. The Inspectly Chrome extension (with host permissions) will not have this limit. Meanwhile, try a CORS-enabled API such as JSONPlaceholder or httpbin.org, or enable a <span className="mono">Mocks</span> rule.</p>
+            <p className="mt-2 text-xs text-muted">Web pages can only call servers that send CORS headers. The Inspectman Chrome extension (with host permissions) will not have this limit. Meanwhile, try a CORS-enabled API such as JSONPlaceholder or httpbin.org, or enable a <span className="mono">Mocks</span> rule.</p>
           )}
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Field, Input } from '@/components/ui/Controls'
+import { Field, Input, Switch, Textarea } from '@/components/ui/Controls'
 import { Dialog } from '@/components/ui/Dialog'
 import { emptyAuth } from '@/lib/client/build'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -24,6 +24,18 @@ function Body({ id }: { id: string }) {
         <h3 className="mb-1 text-xs font-semibold">Variables</h3>
         <p className="mb-2 text-xs text-muted">Available as <span className="mono">{'{{name}}'}</span> in this collection’s requests. The active environment overrides them.</p>
         <div className="rounded-lg border border-border"><KeyValueEditor label="Collection variables" rows={col.variables ?? []} onChange={(variables) => update(id, { variables })} keyPlaceholder="Variable" valuePlaceholder="Value" /></div>
+      </section>
+      <section>
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <h3 className="text-xs font-semibold">Scripts</h3>
+          <label className="flex items-center gap-2 text-xs text-muted">Run scripts in this collection<Switch label="Run scripts in this collection" checked={col.scriptsEnabled !== false} onChange={(v) => update(id, { scriptsEnabled: v })} /></label>
+        </div>
+        {col.scriptsEnabled === false && <p className="mb-2 rounded-lg border border-warning/30 bg-warning/10 p-2 text-xs">Scripts are <span className="font-medium">off</span>. Collections imported with scripts start this way — read them first, then turn this on. They run in a sandbox with no network access.</p>}
+        <p className="mb-2 text-xs text-muted">Collection scripts run before (pre-request) and after (post-response) every request in the collection, ahead of each request’s own script.</p>
+        <div className="space-y-3">
+          <Field label="Pre-request script">{(fid) => <Textarea id={fid} rows={5} spellCheck={false} value={col.preScript ?? ''} onChange={(e) => update(id, { preScript: e.target.value })} placeholder="// runs before every request" />}</Field>
+          <Field label="Post-response script">{(fid) => <Textarea id={fid} rows={5} spellCheck={false} value={col.testScript ?? ''} onChange={(e) => update(id, { testScript: e.target.value })} placeholder="// runs after every response" />}</Field>
+        </div>
       </section>
     </div>
   )

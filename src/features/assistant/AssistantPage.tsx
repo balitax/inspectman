@@ -90,7 +90,7 @@ export function AssistantPage() {
           {!configured && (
             <div className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs">
               <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-              <div className="flex-1"><p className="font-medium">Add an API key to start</p><p className="mt-0.5 text-muted">Inspectly Assistant uses your own key (Anthropic, OpenAI, Gemini, OpenRouter or a local server).</p></div>
+              <div className="flex-1"><p className="font-medium">Add an API key to start</p><p className="mt-0.5 text-muted">Inspectman Assistant uses your own key (Anthropic, OpenAI, Gemini, OpenRouter or a local server).</p></div>
               <Button size="sm" variant="primary" onClick={() => go('settings')}>Set up provider</Button>
             </div>
           )}

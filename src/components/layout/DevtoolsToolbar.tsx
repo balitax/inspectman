@@ -44,7 +44,7 @@ export function DevtoolsToolbar() {
       <div className="ml-auto flex items-center gap-0.5">
         <IconButton label="Command palette (Ctrl/⌘ K)" onClick={() => useUiStore.getState().setPalette(true)}><Command className="h-4 w-4" /></IconButton>
         <ExportMenu />
-        <Button size="sm" variant="ghost" onClick={openApp} title="Open the full Inspectly app (API client)"><ExternalLink className="h-3.5 w-3.5" /><span className="hidden lg:inline">Open app</span></Button>
+        <Button size="sm" variant="ghost" onClick={openApp} title="Open the full Inspectman app (API client)"><ExternalLink className="h-3.5 w-3.5" /><span className="hidden lg:inline">Open app</span></Button>
         <IconButton label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setSetting('theme', theme === 'dark' ? 'light' : 'dark')}>
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </IconButton>

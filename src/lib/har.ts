@@ -26,7 +26,7 @@ export function toHar(requests: HttpRequest[], version: string): HarLog {
   return {
     log: {
       version: '1.2',
-      creator: { name: 'Inspectly', version },
+      creator: { name: 'Inspectman', version },
       entries: requests.map((r) => ({
         startedDateTime: new Date(r.startedAt).toISOString(),
         time: r.duration,

@@ -2,8 +2,10 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { defaultCollections, defaultEnvironments } from '@/data/default-workspace'
 import { evaluateAssertions, extractValue } from '@/lib/client/assertions'
-import { buildResolved, kv, newDraft } from '@/lib/client/build'
+import { buildResolved, kv, newDraft, parseQuery } from '@/lib/client/build'
 import { executeRequest, SendError } from '@/lib/client/send'
+import { diffVars, getScriptBackend, runScripts, type ScriptContext, type ScriptResult } from '@/lib/script/engine'
+import { tryParseJson } from '@/lib/formatting'
 import { explainUrlVariables, unresolvedVars } from '@/lib/client/vars'
 import { folderOf, isInFolder, titleOf } from '@/lib/client/folders'
 import { uid } from '@/lib/utils'
@@ -20,6 +22,9 @@ const controllers = new Map<string, AbortController>()
 interface WorkspaceState {
   collections: Collection[]
   environments: Environment[]
+  /** Global variables (lowest precedence). pm.globals reads/writes these. */
+  globals: KV[]
+  setGlobals: (vars: KV[]) => void
   activeEnvId: string | null
   tabs: Tab[]
   activeTabId: string | null
@@ -43,7 +48,7 @@ interface WorkspaceState {
   renameCollection: (id: string, name: string) => void
   deleteCollection: (id: string) => void
   addRequestTo: (collectionId: string, folder?: string[]) => void
-  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'auth' | 'variables'>>) => void
+  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'auth' | 'variables' | 'preScript' | 'testScript' | 'scriptsEnabled'>>) => void
   duplicateRequest: (collectionId: string, requestId: string) => void
   moveRequest: (fromCollectionId: string, requestId: string, toCollectionId: string, folder: string[]) => void
   renameFolder: (collectionId: string, path: string[], name: string) => void
@@ -72,54 +77,163 @@ export const collectionVars = (c?: Collection): Record<string, string> =>
   Object.fromEntries((c?.variables ?? []).filter((v: KV) => v.enabled && v.key).map((v: KV) => [v.key, v.value]))
 
 /** Variables (environment wins over collection) and inherited auth for a request living in `collectionId`. */
-export function requestContext(s: Pick<WorkspaceState, 'environments' | 'activeEnvId' | 'collections'>, collectionId?: string): { vars: Record<string, string>; auth?: Auth } {
+export function requestContext(s: Pick<WorkspaceState, 'environments' | 'activeEnvId' | 'collections'> & { globals?: KV[] }, collectionId?: string): { vars: Record<string, string>; auth?: Auth } {
   const col = s.collections.find((c) => c.id === collectionId)
-  return { vars: { ...collectionVars(col), ...activeVars(s) }, auth: col?.auth }
+  return { vars: { ...kvRecord(s.globals), ...collectionVars(col), ...activeVars(s) }, auth: col?.auth }
 }
 
 export interface RunOutcome {
   request?: HttpRequest
   error?: string
-  errorKind?: 'variables'
+  errorKind?: 'variables' | 'script'
   tests: TestResult[]
   extracted: Extracted[]
   warnings: string[]
+  /** Set by pm.setNextRequest(): the name of the request to run next, or null to stop */
+  nextRequest?: { name: string | null }
+}
+
+let warnedAsm = false
+const noteBackend = () => {
+  if (warnedAsm || getScriptBackend() !== 'asmjs') return
+  warnedAsm = true
+  consoleLog({ level: 'info', title: 'Scripts are running on the JavaScript fallback engine because WebAssembly is blocked here (slower). If this is the Chrome extension, run `npm run build` and reload it at chrome://extensions to use the WebAssembly engine.' })
+}
+
+const nonEmpty = (s?: string): s is string => !!s && s.trim().length > 0
+const RAW = ['json', 'text', 'xml', 'html']
+const METHODS_OK = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
+
+function envRecord(st: Pick<WorkspaceState, 'environments' | 'activeEnvId'>): Record<string, string> { return activeVars(st) }
+const kvRecord = (rows?: KV[]) => Object.fromEntries((rows ?? []).filter((v) => v.enabled && v.key).map((v) => [v.key, v.value]))
+
+/** Applies variable changes made by a script to the environment / collection / globals. */
+function applyScriptVars(res: ScriptResult, before: { env: Record<string, string>; col: Record<string, string>; glb: Record<string, string> }, collectionId: string | undefined, log: (l: 'info' | 'warn', t: string) => void) {
+  const apply = (rows: KV[] | undefined, d: ReturnType<typeof diffVars>): KV[] => {
+    let out = (rows ?? []).filter((r) => !d.unset.includes(r.key))
+    for (const [k, v] of Object.entries(d.set)) out = out.some((r) => r.key === k) ? out.map((r) => (r.key === k ? { ...r, value: v, enabled: true } : r)) : [...out, kv(k, v)]
+    return out
+  }
+  const st = useWorkspaceStore.getState()
+  const env = diffVars(before.env, res.environment)
+  if (env.changed) {
+    if (st.activeEnvId) st.updateEnvironment(st.activeEnvId, { vars: apply(st.environments.find((e) => e.id === st.activeEnvId)?.vars, env) })
+    else log('warn', 'pm.environment changes were not saved — no environment is active')
+  }
+  const col = diffVars(before.col, res.collectionVariables)
+  if (col.changed) {
+    if (collectionId && st.collections.some((c) => c.id === collectionId)) st.updateCollection(collectionId, { variables: apply(st.collections.find((c) => c.id === collectionId)?.variables, col) })
+    else log('warn', 'pm.collectionVariables changes were not saved — this request is not in a collection')
+  }
+  const glb = diffVars(before.glb, res.globals)
+  if (glb.changed) st.setGlobals(apply(st.globals, glb))
 }
 
 /**
- * The single place a request is actually executed: resolves variables/auth, sends (or mocks), logs to History and
- * the Console, evaluates assertions and saves extracted variables. Used by Send and by the Collection Runner.
+ * The single place a request is actually executed: pre-request script, variable/auth resolution, send (or mock),
+ * History + Console logging, assertions, saved variables and the test script. Used by Send and the Collection Runner.
  */
-export async function runDraft(d: RequestDraft, collectionId: string | undefined, opts: { signal?: AbortSignal; extraVars?: Record<string, string> } = {}): Promise<RunOutcome> {
+export async function runDraft(d0: RequestDraft, collectionId: string | undefined, opts: { signal?: AbortSignal; extraVars?: Record<string, string>; iteration?: { index: number; count: number } } = {}): Promise<RunOutcome> {
+  const stNow = useWorkspaceStore.getState()
+  const col = stNow.collections.find((c) => c.id === collectionId)
+  const title = titleOf(d0) || d0.url || 'request'
+  const log = (level: 'info' | 'warn' | 'error', text: string) => consoleLog({ level, title: text })
+  const scriptLog = (logs: ScriptResult['logs']) => logs.forEach((l) => log(l.level === 'error' ? 'error' : l.level === 'warn' ? 'warn' : 'info', `[${title}] ${l.text}`))
+
+  const scriptsOn = col?.scriptsEnabled !== false
+  const preBlocks = scriptsOn ? [col?.preScript, d0.preScript].filter(nonEmpty) : []
+  const testBlocks = scriptsOn ? [col?.testScript, d0.testScript].filter(nonEmpty) : []
+  if (!scriptsOn && [col?.preScript, col?.testScript, d0.preScript, d0.testScript].some(nonEmpty)) log('warn', `Scripts are disabled for the “${col?.name}” collection — review them and enable in Collection settings to run them`)
+
+  const scriptCtx = (event: 'prerequest' | 'test', d: RequestDraft, response?: HttpRequest): { ctx: ScriptContext; before: { env: Record<string, string>; col: Record<string, string>; glb: Record<string, string> } } => {
+    const s = useWorkspaceStore.getState()
+    const before = { env: envRecord(s), col: kvRecord(s.collections.find((c) => c.id === collectionId)?.variables), glb: kvRecord(s.globals) }
+    const isRaw = RAW.includes(d.bodyType)
+    return {
+      before,
+      ctx: {
+        event, environment: { ...before.env }, collectionVariables: { ...before.col }, globals: { ...before.glb }, iterationData: { ...(opts.extraVars ?? {}) },
+        request: { method: d.method, url: d.url, name: title, id: d.id, headers: d.headers.filter((h) => h.enabled && h.key).map((h) => ({ key: h.key, value: h.value })), body: { mode: isRaw ? 'raw' : d.bodyType === 'none' ? 'none' : d.bodyType, raw: isRaw ? d.body : '' } },
+        response: response ? { code: response.status, status: response.statusText, headers: response.responseHeaders.map((h) => ({ key: h.name, value: h.value })), body: response.responseBody ?? '', responseTime: response.duration, size: response.size } : undefined,
+        info: { iteration: (opts.iteration?.index ?? 0) + 1, iterationCount: opts.iteration?.count ?? 1 },
+      },
+    }
+  }
+
+  let d = d0
+  let local: Record<string, string> = {}
+  let nextRequest: RunOutcome['nextRequest']
+
+  // ---- pre-request script
+  if (preBlocks.length) {
+    const { ctx, before } = scriptCtx('prerequest', d, undefined)
+    const res = await runScripts(preBlocks, ctx)
+    noteBackend()
+    scriptLog(res.logs)
+    applyScriptVars(res, before, collectionId, log)
+    local = res.local
+    if (res.nextSet) nextRequest = { name: res.next }
+    if (res.error) {
+      const msg = `Pre-request script error: ${res.error}`
+      log('error', `[${title}] ${msg}`)
+      return { error: msg, errorKind: 'script', tests: [], extracted: [], warnings: [], nextRequest }
+    }
+    // Apply request edits made by the script (to this send only; the saved request is untouched).
+    const r = res.request
+    d = { ...d }
+    if (METHODS_OK.includes(r.method.toUpperCase()) && r.method.toUpperCase() !== d.method) d.method = r.method.toUpperCase() as RequestDraft['method']
+    if (r.url !== ctx.request.url) { d.url = r.url; d.params = parseQuery(r.url) }
+    if (r.headersChanged) d.headers = [...d.headers.filter((h) => !h.enabled || !h.key), ...r.headers.map((h) => kv(h.key, h.value, !h.disabled))]
+    if (r.bodyChanged) {
+      d.body = r.bodyRaw
+      if (!RAW.includes(d.bodyType)) d.bodyType = tryParseJson(r.bodyRaw).ok ? 'json' : 'text'
+    }
+  }
+
   const st = useWorkspaceStore.getState()
   const ctx = requestContext(st, collectionId)
-  const vars = { ...ctx.vars, ...opts.extraVars }
+  const vars = { ...ctx.vars, ...opts.extraVars, ...local }
   const envName = st.environments.find((e) => e.id === st.activeEnvId)?.name
   const label = `${d.method} ${d.url || '(no URL)'}`
 
   const urlProblem = explainUrlVariables(d.url, vars, envName)
   if (urlProblem) {
     consoleLog({ level: 'error', title: `${label} — not sent`, detail: urlProblem })
-    return { error: urlProblem, errorKind: 'variables', tests: [], extracted: [], warnings: [] }
+    return { error: urlProblem, errorKind: 'variables', tests: [], extracted: [], warnings: [], nextRequest }
   }
   const texts = [d.url, d.body, ...(d.multipart ?? []).map((m) => m.key + m.value), ...d.form.map((f) => f.key + f.value), ...d.headers.filter((h) => h.enabled).map((h) => h.key + h.value), d.auth.token, d.auth.keyValue, d.auth.username, d.auth.password]
   const missing = unresolvedVars(texts.join('\n'), vars)
   const warnings = missing.length ? [`Unresolved variable${missing.length > 1 ? 's' : ''}: ${missing.map((m) => `{{${m}}}`).join(', ')} — select an environment that defines ${missing.length > 1 ? 'them' : 'it'}`] : []
   if (warnings.length) consoleLog({ level: 'warn', title: warnings[0] })
 
+  let request: HttpRequest
   try {
-    const request = await executeRequest(buildResolved(d, vars, ctx.auth), useMockStore.getState().rules, opts.signal, { sendCookies: useSettingsStore.getState().sendCookies })
-    useRequestStore.getState().addMany([request])
-    const tests = evaluateAssertions(d.tests ?? [], request, vars)
-    const extracted = applyExtractions(d.extract ?? [], request, collectionId)
-    consoleLog({ level: 'request', title: `${request.method} ${request.url}`, request, tests, extracted })
-    return { request, tests, extracted, warnings }
+    request = await executeRequest(buildResolved(d, vars, ctx.auth), useMockStore.getState().rules, opts.signal, { sendCookies: useSettingsStore.getState().sendCookies })
   } catch (e) {
     const cancelled = e instanceof DOMException && e.name === 'AbortError'
     const error = cancelled ? 'Request cancelled.' : e instanceof SendError ? e.message : 'Unexpected error while sending the request.'
     consoleLog({ level: cancelled ? 'info' : 'error', title: `${label} — ${cancelled ? 'cancelled' : 'failed'}`, detail: error })
-    return { error, tests: [], extracted: [], warnings }
+    return { error, tests: [], extracted: [], warnings, nextRequest }
   }
+  useRequestStore.getState().addMany([request])
+
+  const tests = evaluateAssertions(d.tests ?? [], request, vars)
+  const extracted = applyExtractions(d.extract ?? [], request, collectionId)
+
+  // ---- test script (sees values saved by the extractions above)
+  if (testBlocks.length) {
+    const { ctx: sctx, before } = scriptCtx('test', d, request)
+    const res = await runScripts(testBlocks, sctx)
+    noteBackend()
+    scriptLog(res.logs)
+    applyScriptVars(res, before, collectionId, log)
+    if (res.nextSet) nextRequest = { name: res.next }
+    for (const t of res.tests) tests.push({ id: uid('st'), label: t.skipped ? `${t.name} (skipped)` : t.name, passed: t.passed, detail: t.error ?? '' })
+    if (res.error) { tests.push({ id: uid('st'), label: 'Script error', passed: false, detail: res.error }); log('error', `[${title}] Test script error: ${res.error}`) }
+  }
+
+  consoleLog({ level: 'request', title: `${request.method} ${request.url}`, request, tests, extracted })
+  return { request, tests, extracted, warnings, nextRequest }
 }
 
 /** Writes extracted values into the active environment (or the collection's variables). */
@@ -155,6 +269,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     (set, get) => ({
       collections: initialCollections,
       environments: initialEnvs,
+      globals: [],
+      setGlobals: (globals) => set({ globals }),
       activeEnvId: initialEnvs[0].id,
       tabs: [{ draft: firstDraft, collectionId: initialCollections[0].id, dirty: false }],
       activeTabId: firstDraft.id,
@@ -335,7 +451,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         st.tabs = (st.tabs ?? []).map((t) => ({ ...t, draft: fix(t.draft) }))
         return st as WorkspaceState
       },
-      partialize: (s) => ({ collections: s.collections, environments: s.environments, activeEnvId: s.activeEnvId, tabs: s.tabs, activeTabId: s.activeTabId, lastResponses: s.lastResponses }),
+      partialize: (s) => ({ collections: s.collections, environments: s.environments, globals: s.globals, activeEnvId: s.activeEnvId, tabs: s.tabs, activeTabId: s.activeTabId, lastResponses: s.lastResponses }),
     },
   ),
 )

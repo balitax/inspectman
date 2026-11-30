@@ -33,7 +33,7 @@ export function RequestActions({ request }: { request: HttpRequest }) {
   const openInApp = () => {
     const raw = useRequestStore.getState().requests.find((r) => r.id === request.id) ?? request
     sendDraftToApp(draftFromHttpRequest(raw))
-    toast.success('Sent to the Inspectly app — edit and send it there')
+    toast.success('Sent to the Inspectman app — edit and send it there')
   }
 
   return (
@@ -44,7 +44,7 @@ export function RequestActions({ request }: { request: HttpRequest }) {
       <IconButton label="Mock this response" onClick={() => startMockFrom(ruleFromRequest(useRequestStore.getState().requests.find((r) => r.id === request.id) ?? request))}><Shuffle className="h-3.5 w-3.5" /></IconButton>
       <IconButton label="Ask AI about this request" onClick={() => { setContextKind('request'); go('assistant') }}><Sparkles className="h-3.5 w-3.5" /></IconButton>
       {isDevtools
-        ? <Button size="sm" variant="primary" className="mx-1" onClick={openInApp} title="Open this request in the Inspectly app to edit and send it"><ExternalLink className="h-3.5 w-3.5" />Open in app</Button>
+        ? <Button size="sm" variant="primary" className="mx-1" onClick={openInApp} title="Open this request in the Inspectman app to edit and send it"><ExternalLink className="h-3.5 w-3.5" />Open in app</Button>
         : <Button size="sm" variant="primary" className="mx-1" onClick={replay} title="Open in the Workspace and send again"><Play className="h-3.5 w-3.5" />Replay</Button>}
       <IconButton label="Close details (Esc)" tipSide="left" onClick={() => select(null)}><X className="h-4 w-4" /></IconButton>
     </div>

@@ -1,4 +1,4 @@
-// MV3 service worker: opens (or focuses) the full Inspectly app when the toolbar icon is clicked.
+// MV3 service worker: opens (or focuses) the full Inspectman app when the toolbar icon is clicked.
 const APP_URL = chrome.runtime.getURL('index.html')
 
 async function openApp() {

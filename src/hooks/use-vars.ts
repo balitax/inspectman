@@ -6,7 +6,8 @@ export function useRequestContext(collectionId?: string) {
   const environments = useWorkspaceStore((s) => s.environments)
   const activeEnvId = useWorkspaceStore((s) => s.activeEnvId)
   const collections = useWorkspaceStore((s) => s.collections)
-  return useMemo(() => requestContext({ environments, activeEnvId, collections }, collectionId), [environments, activeEnvId, collections, collectionId])
+  const globals = useWorkspaceStore((s) => s.globals)
+  return useMemo(() => requestContext({ environments, activeEnvId, collections, globals }, collectionId), [environments, activeEnvId, collections, globals, collectionId])
 }
 
 export const useActiveVars = (collectionId?: string) => useRequestContext(collectionId).vars

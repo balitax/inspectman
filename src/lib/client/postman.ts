@@ -46,7 +46,7 @@ function buildUrl(url: J): { url: string; params: KV[] } {
   return { url: `${url.protocol ? `${url.protocol}://` : ''}${host}${port}${path ? `/${path}` : ''}${q ? `?${q}` : ''}`, params }
 }
 
-function convertRequest(name: string, folder: string[], item: J, inherited: Auth | undefined, warn: (m: string) => void): RequestDraft {
+function convertRequest(name: string, folder: string[], item: J, inherited: Auth | undefined, warn: (m: string) => void, fs: FolderScripts, found: { n: number }): RequestDraft {
   const req = typeof item.request === 'string' ? { url: item.request, method: 'GET' } : item.request ?? {}
   const method = str(req.method || 'GET').toUpperCase()
   const { url, params } = buildUrl(req.url)
@@ -87,18 +87,34 @@ function convertRequest(name: string, folder: string[], item: J, inherited: Auth
     // No auth of its own: use the folder's if any, otherwise inherit from the collection.
     draft.auth = inherited ?? { ...emptyAuth(), type: 'inherit' }
   }
-  if (Array.isArray(item.event) && item.event.some((e: J) => str(e?.script?.exec).trim() || (e?.script?.exec ?? []).length)) warn(`“${name}”: scripts ignored`)
+  const pre = mergeScripts([...fs.pre, scriptOf(item.event, 'prerequest')])
+  const test = mergeScripts([...fs.test, scriptOf(item.event, 'test')])
+  if (pre) { draft.preScript = pre; found.n++ }
+  if (test) { draft.testScript = test; found.n++ }
   return draft
 }
 
-function walk(items: J[], path: string[], inherited: Auth | undefined, out: RequestDraft[], warn: (m: string) => void) {
+function walk(items: J[], path: string[], inherited: Auth | undefined, out: RequestDraft[], warn: (m: string) => void, fs: FolderScripts, found: { n: number }) {
   for (const it of items) {
     if (!it || typeof it !== 'object') continue
     const name = str(it.name) || 'Untitled'
-    if (Array.isArray(it.item)) walk(it.item, [...path, name], parseAuth(it.auth)?.auth ?? inherited, out, warn)
-    else out.push(convertRequest(name, path, it, inherited, warn))
+    if (Array.isArray(it.item)) {
+      const pre = scriptOf(it.event, 'prerequest'), test = scriptOf(it.event, 'test')
+      walk(it.item, [...path, name], parseAuth(it.auth)?.auth ?? inherited, out, warn, { pre: pre ? [...fs.pre, pre] : fs.pre, test: test ? [...fs.test, test] : fs.test }, found)
+    } else out.push(convertRequest(name, path, it, inherited, warn, fs, found))
   }
 }
+
+/** Postman stores scripts as `event: [{ listen, script: { exec: string[] } }]`. */
+function scriptOf(events: J, listen: 'prerequest' | 'test'): string {
+  const e = (Array.isArray(events) ? events : []).find((x: J) => x?.listen === listen && !x?.disabled)
+  const exec = e?.script?.exec
+  return (Array.isArray(exec) ? exec.join('\n') : str(exec)).trim()
+}
+/** Several scripts (folder scripts + the request's own) become separate `{ }` blocks so their `const`s don't collide. */
+const mergeScripts = (parts: string[]) => { const p = parts.filter(Boolean); return p.length > 1 ? p.map((x) => `{\n${x}\n}`).join('\n') : p[0] ?? '' }
+
+interface FolderScripts { pre: string[]; test: string[] }
 
 const dedupe = (list: string[]) => [...new Set(list)]
 
@@ -117,16 +133,20 @@ export function parsePostman(json: unknown): PostmanImport {
 
   const warnings: string[] = []
   const requests: RequestDraft[] = []
-  walk(j.item, [], undefined, requests, (m) => warnings.push(m))
+  const found = { n: 0 }
+  walk(j.item, [], undefined, requests, (m) => warnings.push(m), { pre: [], test: [] }, found)
   if (!requests.length) throw new Error('This collection contains no requests.')
 
   const name = str(j.info.name) || 'Imported collection'
   const variables = Array.isArray(j.variable) ? j.variable.filter((v: J) => v?.key).map((v: J) => kv(str(v.key), str(v.value ?? v.initial ?? ''), !v.disabled)) : []
   const colAuth = parseAuth(j.auth)
   if (j.auth?.type && !colAuth) warnings.push(`Collection auth (${j.auth.type}) not supported`)
+  const preScript = scriptOf(j.event, 'prerequest'), testScript = scriptOf(j.event, 'test')
+  const hasScripts = found.n > 0 || !!preScript || !!testScript
+  if (hasScripts) warnings.unshift('Scripts were imported but are OFF — read them, then enable in the collection’s Settings (folder scripts are merged into each request)')
   return {
     kind: 'collection',
-    collection: { id: uid('col'), name, requests, auth: colAuth?.auth, variables: variables.length ? variables : undefined },
+    collection: { id: uid('col'), name, requests, auth: colAuth?.auth, variables: variables.length ? variables : undefined, preScript: preScript || undefined, testScript: testScript || undefined, scriptsEnabled: hasScripts ? false : undefined },
     warnings: dedupe(warnings),
   }
 }

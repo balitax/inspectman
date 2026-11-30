@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Inspectly",
+  "name": "Inspectman",
   "version": "0.1.0",
   "description": "Your API traffic. Under control. A Postman-style API client and HTTP inspector with mocks and a BYOK AI assistant.",
   "minimum_chrome_version": "114",
@@ -11,7 +11,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Open Inspectly",
+    "default_title": "Open Inspectman",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -28,5 +28,8 @@
   ],
   "host_permissions": [
     "<all_urls>"
-  ]
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }
