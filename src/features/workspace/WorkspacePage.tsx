@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/ui/States'
 import { useElementWidth } from '@/hooks/use-element-width'
 import { useResizable } from '@/hooks/use-resizable'
 import { cn } from '@/lib/utils'
+import { useSettingsStore } from '@/stores/settings-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { RequestBuilder } from './RequestBuilder'
 import { ResponsePanel } from './ResponsePanel'
@@ -21,7 +22,9 @@ export function WorkspacePage() {
   const [closing, setClosing] = useState<string | null>(null)
   const closeAfterSave = useRef<string | null>(null)
   const [areaRef, width] = useElementWidth<HTMLDivElement>()
-  const sideBySide = width >= 1100
+  // The user's choice, not the window width. Too narrow to split sideways → fall back to stacking.
+  const layout = useSettingsStore((s) => s.responseLayout)
+  const sideBySide = layout === 'right' && width >= 700
   const split = useResizable(340, 140, 800, sideBySide ? 'x' : 'y')
 
   const save = (id: string) => {

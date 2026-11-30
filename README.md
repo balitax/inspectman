@@ -29,8 +29,13 @@ The manifest requests `host_permissions: <all_urls>`, so requests sent from the 
 
 ## Features
 
-- **Workspace** (Postman-style API client): multiple request tabs, method + URL bar, Params (synced with the URL), Headers, Body (JSON / text / x-www-form-urlencoded), Auth (Bearer, Basic, API key), **Send** via real `fetch`, cancel, copy as cURL, save to **collections**, **environments** with `{{variables}}`. Shortcuts: `Ctrl/⌘ Enter` send, `Ctrl/⌘ S` save.
-- **Response viewer**: status, time, size, JSON tree / pretty / raw, headers, timing (uses the Performance API when the server allows it).
+- **Workspace** (Postman-style API client): request tabs, method + URL bar with `{{variable}}` highlighting, Params (synced with the URL), Headers, Body (JSON / text / XML / HTML / form-data with file upload / x-www-form-urlencoded), Auth (inherit, Bearer, Basic, API key), **Send** via real `fetch`, cancel, save to **collections**, **environments** and **collection variables**. Shortcuts: `Ctrl/⌘ Enter` send, `Ctrl/⌘ S` save.
+- **Dynamic variables**: `{{$guid}}`, `{{$timestamp}}`, `{{$isoTimestamp}}`, `{{$randomInt}}`, `{{$randomEmail}}`, `{{$randomFullName}}`, … regenerated on every send.
+- **Import**: paste a cURL command into the URL bar (or *Import cURL…*), Postman Collection v2.x / Environment, OpenAPI 3 / Swagger 2 (JSON or YAML).
+- **Export**: collections as Postman v2.1, environments as Postman environments.
+- **Code snippets** (`</>` Code button): cURL, JavaScript fetch / axios, Python requests, Go, PHP, Swift, Kotlin.
+- **Collections**: nested folders, drag & drop to move requests, rename, duplicate, collection-level auth + variables ("Inherit auth from collection"), save responses as **examples**.
+- **Response viewer**: tree / pretty / raw, text search with next/prev, JSONPath filter (`$.data[*].id`, `$..email`), download, headers, timing.
 - **History**: every request you send is logged and can be inspected, filtered, sorted, exported (JSON / HAR), imported (HAR) and replayed.
 - **Statistics**: cards and charts derived from your history.
 - **Mocks**: rules that answer matching requests sent from the Workspace locally (no network call).

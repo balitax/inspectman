@@ -7,7 +7,7 @@ export const kv = (key = '', value = '', enabled = true): KV => ({ id: uid('kv')
 export const emptyAuth = (): Auth => ({ type: 'none', token: '', username: '', password: '', keyName: 'X-API-Key', keyValue: '' })
 
 export function newDraft(patch: Partial<RequestDraft> = {}): RequestDraft {
-  return { id: uid('req'), name: '', method: 'GET', url: '', params: [], headers: [], bodyType: 'none', body: '', form: [], auth: emptyAuth(), ...patch }
+  return { id: uid('req'), name: '', method: 'GET', url: '', params: [], headers: [], bodyType: 'none', body: '', form: [], multipart: [], auth: emptyAuth(), ...patch }
 }
 
 /* ---------- URL <-> params syncing ---------- */
@@ -43,11 +43,13 @@ export function paramsFromUrl(url: string, old: KV[]): KV[] {
 
 /* ---------- resolve a draft into something sendable ---------- */
 
-export interface Resolved { method: HttpMethod; url: string; headers: Header[]; body?: string }
+export interface MultipartField { key: string; kind: 'text' | 'file'; value: string; fileName?: string; fileId?: string }
+export interface Resolved { method: HttpMethod; url: string; headers: Header[]; body?: string; multipart?: MultipartField[] }
 
 const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)))
+const RAW_TYPES: Record<string, string> = { json: 'application/json', text: 'text/plain', xml: 'application/xml', html: 'text/html' }
 
-export function buildResolved(d: RequestDraft, vars: Record<string, string>): Resolved {
+export function buildResolved(d: RequestDraft, vars: Record<string, string>, inheritedAuth?: Auth): Resolved {
   const r = (s: string) => resolveVars(s, vars)
   let url = r(d.url.trim())
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = `${/^(localhost|127\.|\[::1\])/.test(url) ? 'http' : 'https'}://${url}`
@@ -55,20 +57,29 @@ export function buildResolved(d: RequestDraft, vars: Record<string, string>): Re
   const headers: Header[] = d.headers.filter((h) => h.enabled && h.key.trim()).map((h) => ({ name: r(h.key.trim()), value: r(h.value) }))
   const has = (n: string) => headers.some((h) => h.name.toLowerCase() === n.toLowerCase())
 
-  const a = d.auth
+  const a = d.auth.type === 'inherit' ? inheritedAuth ?? emptyAuth() : d.auth
   if (a.type === 'bearer' && a.token && !has('Authorization')) headers.push({ name: 'Authorization', value: `Bearer ${r(a.token)}` })
   if (a.type === 'basic' && (a.username || a.password) && !has('Authorization')) headers.push({ name: 'Authorization', value: `Basic ${b64(`${r(a.username)}:${r(a.password)}`)}` })
   if (a.type === 'apikey' && a.keyName && !has(a.keyName)) headers.push({ name: r(a.keyName), value: r(a.keyValue) })
 
   let body: string | undefined
+  let multipart: MultipartField[] | undefined
   if (d.method !== 'GET' && d.method !== 'HEAD') {
-    if (d.bodyType === 'json' || d.bodyType === 'text') body = d.body.trim() ? r(d.body) : undefined
+    if (d.bodyType in RAW_TYPES) body = d.body.trim() ? r(d.body) : undefined
     if (d.bodyType === 'urlencoded') {
       const f = d.form.filter((x) => x.enabled && x.key)
       body = f.length ? new URLSearchParams(f.map((x) => [r(x.key), r(x.value)])).toString() : undefined
     }
+    if (d.bodyType === 'formdata') {
+      const f = (d.multipart ?? []).filter((x) => x.enabled && x.key)
+      if (f.length) {
+        multipart = f.map((x) => ({ key: r(x.key), kind: x.type === 'file' ? 'file' : 'text', value: r(x.value), fileName: x.fileName, fileId: x.fileId }))
+        // The browser must set Content-Type itself so the multipart boundary is included.
+        for (let i = headers.length - 1; i >= 0; i--) if (headers[i].name.toLowerCase() === 'content-type') headers.splice(i, 1)
+      }
+    }
     if (body !== undefined && !has('Content-Type'))
-      headers.push({ name: 'Content-Type', value: d.bodyType === 'json' ? 'application/json' : d.bodyType === 'urlencoded' ? 'application/x-www-form-urlencoded' : 'text/plain' })
+      headers.push({ name: 'Content-Type', value: RAW_TYPES[d.bodyType] ?? 'application/x-www-form-urlencoded' })
   }
-  return { method: d.method, url, headers, body }
+  return { method: d.method, url, headers, body, multipart }
 }

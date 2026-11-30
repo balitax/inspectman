@@ -1,8 +1,9 @@
-import { PanelLeft, Plus, X } from 'lucide-react'
+import { PanelBottom, PanelLeft, PanelRight, Plus, X } from 'lucide-react'
 import { METHOD_TEXT } from '@/components/ui/Badges'
 import { IconButton } from '@/components/ui/Button'
 import { titleOf } from '@/lib/client/folders'
 import { cn } from '@/lib/utils'
+import { useSettingsStore } from '@/stores/settings-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { Tab } from '@/types/workspace'
 
@@ -13,6 +14,8 @@ export const tabTitle = (t: Tab) => {
 
 export function TabsBar({ onToggleSidebar, sidebarOpen, onRequestClose }: { onToggleSidebar: () => void; sidebarOpen: boolean; onRequestClose: (id: string) => void }) {
   const { tabs, activeTabId, setActiveTab, newTab } = useWorkspaceStore()
+  const layout = useSettingsStore((s) => s.responseLayout)
+  const setSetting = useSettingsStore((s) => s.set)
   return (
     <div className="flex shrink-0 items-center border-b border-border bg-surface">
       <IconButton label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} className="mx-1" onClick={onToggleSidebar} active={sidebarOpen}><PanelLeft className="h-4 w-4" /></IconButton>
@@ -34,7 +37,10 @@ export function TabsBar({ onToggleSidebar, sidebarOpen, onRequestClose }: { onTo
           )
         })}
       </div>
-      <IconButton label="New request (Ctrl/⌘ T)" tipSide="left" className="mx-1" onClick={newTab}><Plus className="h-4 w-4" /></IconButton>
+      <IconButton label="New request" tipSide="left" className="mx-1" onClick={newTab}><Plus className="h-4 w-4" /></IconButton>
+      <IconButton label={layout === 'bottom' ? 'Show response on the right' : 'Show response below'} tipSide="left" className="mr-1" onClick={() => setSetting('responseLayout', layout === 'bottom' ? 'right' : 'bottom')}>
+        {layout === 'bottom' ? <PanelRight className="h-4 w-4" /> : <PanelBottom className="h-4 w-4" />}
+      </IconButton>
     </div>
   )
 }

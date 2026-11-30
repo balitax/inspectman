@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Download, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Controls'
 import { Dialog } from '@/components/ui/Dialog'
+import { toPostmanEnvironment } from '@/lib/client/postman-export'
+import { download } from '@/lib/export'
 import { cn } from '@/lib/utils'
 import { useUiStore } from '@/stores/ui-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -35,6 +37,7 @@ export function EnvironmentDialog() {
           <div className="min-w-0 space-y-3">
             <div className="flex items-center gap-2">
               <Input aria-label="Environment name" value={env.name} onChange={(e) => updateEnvironment(env.id, { name: e.target.value })} />
+              <Button size="sm" onClick={() => download(`${(env.name || 'environment').replace(/[^\w.-]+/g, '_')}.postman_environment.json`, JSON.stringify(toPostmanEnvironment(env), null, 2), 'application/json')} title="Export as a Postman environment"><Download className="h-3.5 w-3.5" />Export</Button>
               <Button size="sm" disabled={env.id === activeEnvId} onClick={() => setActiveEnv(env.id)}>Set active</Button>
               <Button size="sm" variant="danger" onClick={() => deleteEnvironment(env.id)}><Trash2 className="h-3.5 w-3.5" />Delete</Button>
             </div>

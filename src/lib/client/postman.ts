@@ -8,7 +8,7 @@ import { emptyAuth, kv, newDraft } from './build'
 type J = any
 
 export type PostmanImport =
-  | { kind: 'collection'; collection: Collection; variables?: Environment; warnings: string[] }
+  | { kind: 'collection'; collection: Collection; warnings: string[] }
   | { kind: 'environment'; environment: Environment }
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
@@ -59,17 +59,18 @@ function convertRequest(name: string, folder: string[], item: J, inherited: Auth
   if (body?.mode === 'raw') {
     const raw = str(body.raw)
     const lang = body.options?.raw?.language
-    draft.bodyType = lang === 'json' || tryParseJson(raw).ok ? 'json' : 'text'
+    draft.bodyType = lang === 'xml' ? 'xml' : lang === 'html' ? 'html' : lang === 'json' || tryParseJson(raw).ok ? 'json' : 'text'
     draft.body = raw
   } else if (body?.mode === 'urlencoded') {
     draft.bodyType = 'urlencoded'
     draft.form = toKV(body.urlencoded)
   } else if (body?.mode === 'formdata') {
-    const fields = (Array.isArray(body.formdata) ? body.formdata : []).filter((f: J) => f.type !== 'file')
-    const files = (Array.isArray(body.formdata) ? body.formdata : []).length - fields.length
-    draft.bodyType = 'urlencoded'
-    draft.form = toKV(fields)
-    warn(`“${name}”: form-data sent as urlencoded${files ? `; ${files} file field(s) dropped` : ''}`)
+    const rows: J[] = Array.isArray(body.formdata) ? body.formdata : []
+    draft.bodyType = 'formdata'
+    draft.multipart = rows.filter((f) => f?.key).map((f) => f.type === 'file'
+      ? { ...kv(str(f.key), '', !f.disabled), type: 'file' as const, fileName: str(Array.isArray(f.src) ? f.src[0] : f.src).split(/[\\/]/).pop() || undefined }
+      : { ...kv(str(f.key), str(f.value), !f.disabled), type: 'text' as const })
+    if (rows.some((f) => f?.type === 'file')) warn(`“${name}”: file fields need to be re-selected in the Body tab`)
   } else if (body?.mode === 'graphql') {
     let variables: unknown = {}
     const v = tryParseJson(str(body.graphql?.variables)); if (v.ok) variables = v.value
@@ -78,11 +79,13 @@ function convertRequest(name: string, folder: string[], item: J, inherited: Auth
   } else if (body?.mode === 'file') warn(`“${name}”: file body not supported`)
 
   const own = parseAuth(req.auth)
-  const eff = own ?? (req.auth?.type === undefined ? (inherited ? { auth: inherited } : undefined) : undefined)
   if (req.auth?.type && !own) warn(`“${name}”: ${req.auth.type} auth not supported`)
-  if (eff) {
-    draft.auth = eff.auth
-    if (eff.queryParam) draft.params = [...draft.params, eff.queryParam]
+  if (own) {
+    draft.auth = own.auth
+    if (own.queryParam) draft.params = [...draft.params, own.queryParam]
+  } else if (req.auth?.type === undefined) {
+    // No auth of its own: use the folder's if any, otherwise inherit from the collection.
+    draft.auth = inherited ?? { ...emptyAuth(), type: 'inherit' }
   }
   if (Array.isArray(item.event) && item.event.some((e: J) => str(e?.script?.exec).trim() || (e?.script?.exec ?? []).length)) warn(`“${name}”: scripts ignored`)
   return draft
@@ -108,21 +111,22 @@ export function parsePostman(json: unknown): PostmanImport {
     return { kind: 'environment', environment: { id: uid('env'), name: str(j.name) || 'Imported environment', vars: (j.values as J[]).filter((v) => v?.key).map((v) => kv(str(v.key), str(v.value), v.enabled !== false)) } }
   }
 
-  if (!j.info || !Array.isArray(j.item)) throw new Error('Not a Postman Collection (v2.0 / v2.1). Export the collection as “Collection v2.1” from Postman.')
+  if (!j.info || !Array.isArray(j.item)) throw new Error('Unsupported file. Import a Postman Collection (v2.0/v2.1) or Environment, or an OpenAPI 3 / Swagger 2 spec (JSON or YAML).')
   const schema = str(j.info.schema)
   if (schema && !/v2\.[01]/.test(schema)) throw new Error(`Unsupported collection schema (${schema}). Please export as Collection v2.1.`)
 
   const warnings: string[] = []
   const requests: RequestDraft[] = []
-  walk(j.item, [], parseAuth(j.auth)?.auth, requests, (m) => warnings.push(m))
+  walk(j.item, [], undefined, requests, (m) => warnings.push(m))
   if (!requests.length) throw new Error('This collection contains no requests.')
 
   const name = str(j.info.name) || 'Imported collection'
-  const vars = Array.isArray(j.variable) ? j.variable.filter((v: J) => v?.key).map((v: J) => kv(str(v.key), str(v.value ?? v.initial ?? ''), !v.disabled)) : []
+  const variables = Array.isArray(j.variable) ? j.variable.filter((v: J) => v?.key).map((v: J) => kv(str(v.key), str(v.value ?? v.initial ?? ''), !v.disabled)) : []
+  const colAuth = parseAuth(j.auth)
+  if (j.auth?.type && !colAuth) warnings.push(`Collection auth (${j.auth.type}) not supported`)
   return {
     kind: 'collection',
-    collection: { id: uid('col'), name, requests },
-    variables: vars.length ? { id: uid('env'), name: `${name} (variables)`, vars } : undefined,
+    collection: { id: uid('col'), name, requests, auth: colAuth?.auth, variables: variables.length ? variables : undefined },
     warnings: dedupe(warnings),
   }
 }

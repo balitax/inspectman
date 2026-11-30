@@ -5,6 +5,7 @@ import { uid } from '@/lib/utils'
 import type { MockRule } from '@/types/mock'
 import type { Header, HttpRequest, RequestTiming } from '@/types/request'
 import type { Resolved } from './build'
+import { getFile } from './files'
 
 export class SendError extends Error {}
 
@@ -53,7 +54,9 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   try { u = new URL(req.url) } catch { throw new SendError(`Invalid URL: ${req.url}`) }
   const startedAt = Date.now()
   const path = u.pathname + u.search
-  const common = { id: uid('req'), method: req.method, url: u.href, host: u.host, path, resourceType: 'fetch' as const, startedAt, requestHeaders: req.headers, requestBody: req.body }
+  // History keeps a readable summary of multipart bodies (files can't be stored).
+  const summary = req.multipart?.map((f) => `${f.key}=${f.kind === 'file' ? `@${f.fileName ?? 'file'}` : f.value}`).join('\n')
+  const common = { id: uid('req'), method: req.method, url: u.href, host: u.host, path, resourceType: 'fetch' as const, startedAt, requestHeaders: req.headers, requestBody: req.body ?? (summary ? `[multipart/form-data]\n${summary}` : undefined) }
 
   const rule = rules.find((r) => ruleMatches(r, { method: req.method, url: u.href, path }))
   if (rule) {
@@ -67,6 +70,18 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
     }
   }
 
+  let reqBody: BodyInit | undefined = req.body
+  if (req.multipart) {
+    const fd = new FormData()
+    for (const f of req.multipart) {
+      if (f.kind === 'text') { fd.append(f.key, f.value); continue }
+      const file = getFile(f.fileId)
+      if (!file) throw new SendError(`The file for form field “${f.key}”${f.fileName ? ` (${f.fileName})` : ''} isn't attached any more — choose it again in the Body tab.`)
+      fd.append(f.key, file, file.name)
+    }
+    reqBody = fd
+  }
+
   const headers = new Headers()
   for (const h of req.headers) { try { headers.append(h.name, h.value) } catch { /* invalid header name/value: skip */ } }
 
@@ -74,7 +89,7 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   const t0 = performance.now()
   let res: Response
   try {
-    res = await fetch(u.href, { method: req.method, headers, body: req.body, signal, cache: 'no-store', credentials: 'omit' })
+    res = await fetch(u.href, { method: req.method, headers, body: reqBody, signal, cache: 'no-store', credentials: 'omit' })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new SendError(isExtension

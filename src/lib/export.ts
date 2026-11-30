@@ -2,7 +2,7 @@ import type { HttpRequest } from '@/types/request'
 import { APP_VERSION } from './constants'
 import { toHar } from './har'
 
-function download(filename: string, content: string, mime: string) {
+export function download(filename: string, content: string, mime: string) {
   const url = URL.createObjectURL(new Blob([content], { type: mime }))
   const a = document.createElement('a')
   a.href = url

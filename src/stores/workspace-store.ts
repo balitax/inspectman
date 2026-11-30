@@ -4,9 +4,9 @@ import { defaultCollections, defaultEnvironments } from '@/data/default-workspac
 import { buildResolved, newDraft } from '@/lib/client/build'
 import { executeRequest, SendError } from '@/lib/client/send'
 import { explainUrlVariables, unresolvedVars } from '@/lib/client/vars'
-import { isInFolder } from '@/lib/client/folders'
+import { folderOf, isInFolder, titleOf } from '@/lib/client/folders'
 import { uid } from '@/lib/utils'
-import type { RequestDraft, Collection, Environment, ResponseState, Tab } from '@/types/workspace'
+import type { Auth, Collection, Environment, KV, RequestDraft, ResponseState, Tab } from '@/types/workspace'
 import { useMockStore } from './mock-store'
 import { useRequestStore } from './request-store'
 import { toast } from './toast-store'
@@ -37,6 +37,11 @@ interface WorkspaceState {
   renameCollection: (id: string, name: string) => void
   deleteCollection: (id: string) => void
   addRequestTo: (collectionId: string, folder?: string[]) => void
+  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'auth' | 'variables'>>) => void
+  duplicateRequest: (collectionId: string, requestId: string) => void
+  moveRequest: (fromCollectionId: string, requestId: string, toCollectionId: string, folder: string[]) => void
+  renameFolder: (collectionId: string, path: string[], name: string) => void
+  importRequests: (collectionId: string, rs: RequestDraft[]) => void
   deleteFolder: (collectionId: string, path: string[]) => void
   restoreRequests: (collectionId: string, rs: RequestDraft[]) => void
   deleteRequest: (collectionId: string, requestId: string) => void
@@ -55,6 +60,15 @@ interface WorkspaceState {
 export const activeVars = (s: Pick<WorkspaceState, 'environments' | 'activeEnvId'>): Record<string, string> => {
   const env = s.environments.find((e) => e.id === s.activeEnvId)
   return Object.fromEntries((env?.vars ?? []).filter((v) => v.enabled && v.key).map((v) => [v.key, v.value]))
+}
+
+export const collectionVars = (c?: Collection): Record<string, string> =>
+  Object.fromEntries((c?.variables ?? []).filter((v: KV) => v.enabled && v.key).map((v: KV) => [v.key, v.value]))
+
+/** Variables (environment wins over collection) and inherited auth for a request living in `collectionId`. */
+export function requestContext(s: Pick<WorkspaceState, 'environments' | 'activeEnvId' | 'collections'>, collectionId?: string): { vars: Record<string, string>; auth?: Auth } {
+  const col = s.collections.find((c) => c.id === collectionId)
+  return { vars: { ...collectionVars(col), ...activeVars(s) }, auth: col?.auth }
 }
 
 const initialCollections = defaultCollections()
@@ -133,6 +147,45 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         set((s) => ({ collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: [...c.requests, d] } : c)) }))
         get().openDraft(d, collectionId)
       },
+      updateCollection: (id, patch) => set((s) => ({ collections: s.collections.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
+      duplicateRequest: (collectionId, requestId) => {
+        const col = get().collections.find((c) => c.id === collectionId)
+        const src = col?.requests.find((r) => r.id === requestId)
+        if (!col || !src) return
+        const copy: RequestDraft = { ...JSON.parse(JSON.stringify(src)), id: uid('req'), name: `${titleOf(src) || 'Request'} copy` }
+        const i = col.requests.indexOf(src)
+        set((s) => ({ collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: [...c.requests.slice(0, i + 1), copy, ...c.requests.slice(i + 1)] } : c)) }))
+        get().openDraft(copy, collectionId)
+      },
+      moveRequest: (fromId, requestId, toId, folder) => {
+        const src = get().collections.find((c) => c.id === fromId)?.requests.find((r) => r.id === requestId)
+        if (!src) return
+        const moved: RequestDraft = { ...src, folder }
+        set((s) => ({
+          collections: s.collections.map((c) => {
+            if (c.id === fromId && c.id === toId) return { ...c, requests: c.requests.map((r) => (r.id === requestId ? moved : r)) }
+            if (c.id === fromId) return { ...c, requests: c.requests.filter((r) => r.id !== requestId) }
+            if (c.id === toId) return { ...c, requests: [...c.requests, moved] }
+            return c
+          }),
+          tabs: s.tabs.map((t) => (t.draft.id === requestId ? { ...t, draft: { ...t.draft, folder }, collectionId: toId } : t)),
+        }))
+      },
+      renameFolder: (collectionId, path, name) => {
+        const n = name.trim()
+        if (!n || n === path[path.length - 1]) return
+        const rename = (r: RequestDraft): RequestDraft => {
+          if (!isInFolder(r, path)) return r
+          const f = [...folderOf(r)]
+          f[path.length - 1] = n
+          return { ...r, folder: f }
+        }
+        set((s) => ({
+          collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: c.requests.map(rename) } : c)),
+          tabs: s.tabs.map((t) => (t.collectionId === collectionId ? { ...t, draft: rename(t.draft) } : t)),
+        }))
+      },
+      importRequests: (collectionId, rs) => set((s) => ({ collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: [...c.requests, ...rs] } : c)) })),
       deleteFolder: (collectionId, path) => {
         const col = get().collections.find((c) => c.id === collectionId)
         const removed = col?.requests.filter((r) => isInFolder(r, path)) ?? []
@@ -179,8 +232,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!tab || get().responses[tabId]?.sending) return
         const d = tab.draft
         if (!d.url.trim()) { toast.error('Enter a URL first'); return }
-        const vars = activeVars(get())
-        const texts = [d.url, d.body, ...d.headers.filter((h) => h.enabled).map((h) => h.key + h.value), d.auth.token, d.auth.keyValue, d.auth.username, d.auth.password]
+        const { vars, auth: inheritedAuth } = requestContext(get(), tab.collectionId)
+        const texts = [d.url, d.body, ...(d.multipart ?? []).map((m) => m.key + m.value), ...d.form.map((f) => f.key + f.value), ...d.headers.filter((h) => h.enabled).map((h) => h.key + h.value), d.auth.token, d.auth.keyValue, d.auth.username, d.auth.password]
         const envName = get().environments.find((e) => e.id === get().activeEnvId)?.name
         const urlProblem = explainUrlVariables(d.url, vars, envName)
         if (urlProblem) {
@@ -194,7 +247,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         controllers.set(tabId, ac)
         set((s) => ({ responses: { ...s.responses, [tabId]: { sending: true } } }))
         try {
-          const request = await executeRequest(buildResolved(d, vars), useMockStore.getState().rules, ac.signal)
+          const request = await executeRequest(buildResolved(d, vars, inheritedAuth), useMockStore.getState().rules, ac.signal)
           useRequestStore.getState().addMany([request])
           set((s) => ({ responses: { ...s.responses, [tabId]: { sending: false, request } } }))
         } catch (e) {
@@ -208,7 +261,15 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     }),
     {
       name: 'inspectly:workspace',
-      version: 1,
+      version: 2,
+      // v2: folders are stored explicitly; convert the old “Folder / Request” name encoding.
+      migrate: (persisted) => {
+        const st = persisted as { collections?: Collection[]; tabs?: Tab[] }
+        const fix = (r: RequestDraft): RequestDraft => (r.folder !== undefined ? r : { ...r, folder: folderOf(r), name: titleOf(r) })
+        st.collections = (st.collections ?? []).map((c) => ({ ...c, requests: c.requests.map(fix) }))
+        st.tabs = (st.tabs ?? []).map((t) => ({ ...t, draft: fix(t.draft) }))
+        return st as WorkspaceState
+      },
       partialize: (s) => ({ collections: s.collections, environments: s.environments, activeEnvId: s.activeEnvId, tabs: s.tabs, activeTabId: s.activeTabId }),
     },
   ),

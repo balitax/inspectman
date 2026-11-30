@@ -15,6 +15,8 @@ export interface Settings {
   clearOnClose: boolean
   /** DevTools panel: keep captured requests across page navigations */
   preserveLog: boolean
+  /** Workspace: where the response panel sits relative to the request */
+  responseLayout: 'bottom' | 'right'
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -30,4 +32,5 @@ export const DEFAULT_SETTINGS: Settings = {
   maskSensitiveJson: false,
   clearOnClose: false,
   preserveLog: false,
+  responseLayout: 'bottom',
 }
