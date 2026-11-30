@@ -59,11 +59,11 @@ export function installFake(kind: ProviderKind, initial: Files = {}, opts: { bas
       if (p.startsWith(`${base}/git/trees/T`) && method === 'GET') { const f = commits.get(p.split('/T').pop()!)!; return res({ truncated: false, tree: Object.entries(f).map(([path, t]) => ({ path, type: 'blob', sha: hash(t) })) }) }
       if (p.startsWith(`${base}/git/blobs/`)) return res({ encoding: 'base64', content: b64(blobs.get(p.split('/').pop()!)!) })
       if (p === `${base}/git/trees` && method === 'POST') { const f = { ...commits.get(body.base_tree.slice(1))! }; for (const e of body.tree) { if (e.sha === null) delete f[e.path]; else f[e.path] = e.content } const sha = `pending${++n}`; commits.set(sha, f); return res({ sha: 'T' + sha }) }
-      if (p === `${base}/git/commits`) { const f = commits.get(body.tree.slice(1))!; void f; return res({ sha: `new:${body.tree.slice(1)}` }) }
+      if (p === `${base}/git/commits`) { const sha = put(commits.get(body.tree.slice(1))!); return res({ sha }) }
       if (p === `${base}/git/refs/heads/main` && method === 'PATCH') {
         { const rj = rejected(); if (rj) return rj }
         if (raceNext) { raceNext = false; return res({ message: 'Update is not a fast forward' }, 422) }
-        head = put(commits.get(body.sha.replace('new:', ''))!); seen.commits++; return res({})
+        head = body.sha; seen.commits++; return res({})
       }
     }
 

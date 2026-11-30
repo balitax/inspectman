@@ -255,6 +255,7 @@ Collection menu → *Swagger / OpenAPI docs...*, then choose a format: a ready-t
 
 - Everything you push goes up as **one commit** (you can write the message), never a force push. If the branch moves while you sync, nothing is overwritten and you just sync again.
 - Pulling keeps your local secrets, environment values and unsaved tabs.
+- **Status in the sidebar:** an amber ↑ next to a collection means you have changes that are not pushed yet; a blue ↓ means the remote branch has newer commits. Click either to open Sync. The remote is checked in the background (one request per repository, only while the tab is visible, every 5 minutes and when you return to the window). You can turn this off in the Sync dialog.
 - Why one file per request (not one big file)? Two people editing different requests would otherwise always conflict, and Git diffs and reviews stay readable.
 - On GitHub the fast-forward check is enforced by the server; on the other providers it is checked right before the commit, which leaves a very small race window.
 - Tokens (one per provider) stay in this browser; switch off *Remember token* to keep them in memory only. Requests go straight to the Git host, never through an Inspectman server.

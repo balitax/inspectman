@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Braces, Cable, Check, FileText, PlayCircle, Radio, ChevronRight, Copy, Download, FileCode2, GitBranch, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, Braces, Cable, Check, FileText, PlayCircle, Radio, ChevronRight, Copy, Download, FileCode2, GitBranch, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
 import { MethodBadge, StatusBadge, requestLabel } from '@/components/ui/Badges'
 import { IconButton } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
@@ -19,6 +19,7 @@ import { useRequestStore } from '@/stores/request-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { Collection, RequestDraft } from '@/types/workspace'
 import { CollectionDialog } from './CollectionDialog'
+import { useRemoteWatch, useSyncBadges, type SyncBadge } from '@/hooks/use-sync-status'
 import { DescriptionDialog } from './DescriptionDialog'
 import { GitSyncDialog } from './GitSyncDialog'
 import { OpenApiDialog } from './OpenApiDialog'
@@ -134,7 +135,7 @@ function FolderTree({ node, collectionId, depth, forceOpen, onRun }: { node: Fol
   )
 }
 
-function CollectionRow({ c, q, onSettings, onRun, onSync, onApiDocs }: { c: Collection; q: string; onSettings: (id: string) => void; onRun: RunHandler; onSync: (id: string) => void; onApiDocs: (id: string) => void }) {
+function CollectionRow({ c, q, status, onSettings, onRun, onSync, onApiDocs }: { c: Collection; q: string; status?: SyncBadge; onSettings: (id: string) => void; onRun: RunHandler; onSync: (id: string) => void; onApiDocs: (id: string) => void }) {
   const { addRequestTo, deleteCollection, renameCollection } = useWorkspaceStore()
   const [open, setOpen] = useState(true)
   const [editing, setEditing] = useState(false)
@@ -156,6 +157,14 @@ function CollectionRow({ c, q, onSettings, onRun, onSync, onApiDocs }: { c: Coll
           </form>
         ) : (
           <button onClick={() => setOpen(!open)} onDoubleClick={() => setEditing(true)} className="min-w-0 flex-1 truncate py-1 text-left text-xs font-medium">{c.name} <span className="font-normal text-muted">({c.requests.length})</span></button>
+        )}
+        {!editing && status && (status.local || status.remote) && (
+          <button onClick={() => onSync(c.id)} className="flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 hover:bg-elevated"
+            title={[status.local && 'You have changes that are not pushed yet', status.remote && 'The remote has new commits'].filter(Boolean).join(' · ') + ' — click to open Sync'}
+            aria-label={`${c.name}: ${[status.local && 'local changes not pushed', status.remote && 'remote has new commits'].filter(Boolean).join(', ')}. Open Sync`}>
+            {status.local && <ArrowUp className="h-3 w-3 text-warning" aria-hidden />}
+            {status.remote && <ArrowDown className="h-3 w-3 text-info" aria-hidden />}
+          </button>
         )}
         {!editing && (
           <span className="opacity-0 focus-within:opacity-100 group-hover:opacity-100">
@@ -195,6 +204,8 @@ export function Sidebar() {
   const [query, setQuery] = useState('')
   const [settingsFor, setSettingsFor] = useState<string | null>(null)
   const [syncFor, setSyncFor] = useState<string | null>(null)
+  const badges = useSyncBadges()
+  useRemoteWatch()
   const [docsFor, setDocsFor] = useState<string | null>(null)
   const [curlOpen, setCurlOpen] = useState(false)
   const [runTarget, setRunTarget] = useState<{ collectionId: string; folder?: string[] } | null>(null)
@@ -234,7 +245,7 @@ export function Sidebar() {
       <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {view === 'collections' ? (
           <>
-            <ul>{collections.map((c) => <CollectionRow key={c.id} c={c} q={q} onSettings={setSettingsFor} onRun={setRunTarget} onSync={setSyncFor} onApiDocs={setDocsFor} />)}</ul>
+            <ul>{collections.map((c) => <CollectionRow key={c.id} c={c} q={q} status={badges[c.id]} onSettings={setSettingsFor} onRun={setRunTarget} onSync={setSyncFor} onApiDocs={setDocsFor} />)}</ul>
             {!collections.length && <p className="px-3 py-6 text-center text-xs text-muted">No collections yet.</p>}
             <div className="mt-1 border-t border-border/60 pt-1">
               <button onClick={() => createCollection('New collection')} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg"><FolderPlus className="h-3.5 w-3.5" />New collection</button>

@@ -5,7 +5,8 @@ import { Field, Input, Select, Switch } from '@/components/ui/Controls'
 import { Dialog } from '@/components/ui/Dialog'
 import { createProvider, PROVIDERS, providerInfo, type GitProvider, type ProviderKind } from '@/lib/git/providers'
 import { makePlan, planIsEmpty, preview, runSync, type Choice, type Plan, type PlanItem, type Preview, type SyncConfig } from '@/lib/git/sync'
-import { useGitStore } from '@/stores/git-store'
+import { syncKey, useGitStore, type SyncLink } from '@/stores/git-store'
+import { useSyncStatusStore } from '@/stores/sync-status-store'
 import { toast } from '@/stores/toast-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 
@@ -37,8 +38,9 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
   const autoChecked = useRef(false)
 
   const cfg: SyncConfig = { base: g.base.trim(), includeEnvironments: g.includeEnvironments }
+  const link: SyncLink = { provider: g.provider, baseUrl: g.baseUrl, username: g.username, repo: g.repo, branch: g.branch, base: g.base, includeEnvironments: g.includeEnvironments }
   /** Snapshot from the last sync is only valid for the same repo/branch/folder. */
-  const key = `${id}|${g.provider}|${g.baseUrl.trim()}|${g.repo.trim()}|${g.branch.trim() || 'main'}|${cfg.base}|${cfg.includeEnvironments}`
+  const key = syncKey(id, link)
   const target = (): GitProvider => createProvider({ kind: g.provider, repo: g.repo, branch: g.branch, token: g.tokens[g.provider], baseUrl: g.baseUrl.trim() || undefined, username: g.username.trim() || undefined })
   const envs = () => useWorkspaceStore.getState().environments
   const current = () => useWorkspaceStore.getState().collections.find((c) => c.id === id)!
@@ -52,7 +54,13 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
   const check = () => run('check', async () => {
     const t = target()
     const pv = await preview(t, current(), envs(), cfg)
-    setState({ pv, plan: makePlan(pv, useGitStore.getState().synced[key]?.hashes) })
+    const snap = useGitStore.getState().synced[key]
+    const plan = makePlan(pv, snap?.hashes)
+    // None of the remote changes affect this collection: remember the new head so the sidebar badge clears.
+    const theirs = plan.pull.length + plan.conflicts.length > 0
+    if (!theirs && snap && snap.sha !== pv.head.sha) g.markSynced(id, link, key, pv.head.sha, snap.hashes)
+    if (snap) useSyncStatusStore.getState().setAhead(id, theirs)
+    setState({ pv, plan })
     setChoices({})
   })
 
@@ -66,7 +74,8 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
     const ws = useWorkspaceStore.getState()
     if (out.collection) ws.replaceCollection(out.collection)
     out.environments.forEach((e) => ws.upsertEnvironment(e))
-    g.markSynced(key, out.sha, out.hashes)
+    g.markSynced(id, link, key, out.sha, out.hashes)
+    useSyncStatusStore.getState().setAhead(id, false)
     const parts = [out.pushed && `pushed ${out.pushed}`, out.pulled && `pulled ${out.pulled}`].filter(Boolean).join(' · ')
     toast.success(`Synced with ${info.label}${parts ? ` — ${parts} file${out.pushed + out.pulled === 1 ? '' : 's'}` : ''}`)
     setMessage('')
@@ -106,6 +115,7 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
           {info.note && <p className="text-xs text-muted">{info.note}</p>}
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted">
             <label className="flex items-center gap-2">Include environments (names only)<Switch label="Include environments" checked={g.includeEnvironments} onChange={(v) => { g.set({ includeEnvironments: v }); setState(null) }} /></label>
+            <label className="flex items-center gap-2">Check for remote changes in the background<Switch label="Check remote in the background" checked={g.watchRemote} onChange={(v) => g.set({ watchRemote: v })} /></label>
             <label className="flex items-center gap-2">Remember token in this browser<Switch label="Remember token" checked={g.rememberToken} onChange={(v) => g.set({ rememberToken: v })} /></label>
           </div>
           <Button variant="primary" onClick={() => { setEditing(false); void check() }} disabled={!!busy || !configured}>Save &amp; check</Button>

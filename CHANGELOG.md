@@ -9,6 +9,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Git hosts: a rejected push (protected branch, permissions) was reported as “branch changed”; the server's reason is now shown.
 
 ### Added
+- Descriptions (Markdown) for requests, folders and collections, shown in generated docs and OpenAPI, and kept in Postman import/export and Git sync.
+- Sync status badges in the sidebar (unpushed local changes / new commits on the remote).
 - Swagger / OpenAPI docs generator: export a collection as OpenAPI 3.0 (JSON or YAML) or a self-contained Swagger UI page.
 - Collections stored as one deterministic file per request (the format behind Git sync), with secrets excluded.
 - Sync a collection with Git: compare, pull and push as a single commit on GitHub (incl. Enterprise), GitLab (gitlab.com and self-managed), Gitea/Forgejo and Bitbucket Cloud. Secrets are never pushed.
