@@ -158,12 +158,13 @@ function CollectionRow({ c, q, status, onSettings, onRun, onSync, onApiDocs }: {
         ) : (
           <button onClick={() => setOpen(!open)} onDoubleClick={() => setEditing(true)} className="min-w-0 flex-1 truncate py-1 text-left text-xs font-medium">{c.name} <span className="font-normal text-muted">({c.requests.length})</span></button>
         )}
-        {!editing && status && (status.local || status.remote) && (
+        {!editing && status && (
           <button onClick={() => onSync(c.id)} className="flex shrink-0 items-center gap-0.5 rounded px-1 py-0.5 hover:bg-elevated"
-            title={[status.local && 'You have changes that are not pushed yet', status.remote && 'The remote has new commits'].filter(Boolean).join(' · ') + ' — click to open Sync'}
-            aria-label={`${c.name}: ${[status.local && 'local changes not pushed', status.remote && 'remote has new commits'].filter(Boolean).join(', ')}. Open Sync`}>
+            title={(status.local || status.remote ? [status.local && 'You have changes that are not pushed yet', status.remote && 'The remote has new commits'].filter(Boolean).join(' · ') : 'In sync with Git') + ' — click to open Sync'}
+            aria-label={`${c.name}: ${status.local || status.remote ? [status.local && 'local changes not pushed', status.remote && 'remote has new commits'].filter(Boolean).join(', ') : 'in sync with Git'}. Open Sync`}>
             {status.local && <ArrowUp className="h-3 w-3 text-warning" aria-hidden />}
             {status.remote && <ArrowDown className="h-3 w-3 text-info" aria-hidden />}
+            {!status.local && !status.remote && <Check className="h-3 w-3 text-success/70" aria-hidden />}
           </button>
         )}
         {!editing && (

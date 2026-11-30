@@ -49,7 +49,7 @@ export const useGitStore = create<GitState>()(persist(
   {
     name: 'inspectly:git',
     version: 3,
-    migrate: (old) => { const o = old as { token?: string } & Record<string, unknown>; return { ...o, tokens: { github: o.token ?? '', gitlab: '', gitea: '', bitbucket: '' } } as never },
+    migrate: (old, version) => migrateGitState(old, version) as never,
     partialize: (s) => ({ watchRemote: s.watchRemote, links: s.links, provider: s.provider, baseUrl: s.baseUrl, username: s.username, repo: s.repo, branch: s.branch, base: s.base, includeEnvironments: s.includeEnvironments, rememberToken: s.rememberToken, tokens: s.rememberToken ? s.tokens : { github: '', gitlab: '', gitea: '', bitbucket: '' }, synced: s.synced }),
   },
 ))
@@ -57,3 +57,16 @@ export const useGitStore = create<GitState>()(persist(
 /** Key under which the last-sync snapshot of a collection is stored (valid only for the same repo/branch/folder). */
 export const syncKey = (collectionId: string, l: SyncLink) =>
   `${collectionId}|${l.provider}|${l.baseUrl.trim()}|${l.repo.trim()}|${l.branch.trim() || 'main'}|${l.base.trim()}|${l.includeEnvironments}`
+
+/**
+ * Upgrades persisted state. Only v1 (a single `token`) needs conversion; v2+ already has per-provider `tokens`,
+ * which must be kept as they are.
+ */
+export function migrateGitState(old: unknown, version: number): Record<string, unknown> {
+  const o = (old ?? {}) as { token?: string; tokens?: Record<string, string> } & Record<string, unknown>
+  if (version < 2) {
+    const { token, ...rest } = o
+    return { ...rest, tokens: { github: token ?? '', gitlab: '', gitea: '', bitbucket: '' } }
+  }
+  return o
+}

@@ -97,7 +97,13 @@ describe('Git sync (fake GitLab)', () => {
     await closeDialog()
     expect(Object.keys(gitlab.files()).length).toBeGreaterThan(5)
     expect(JSON.stringify(gitlab.files())).not.toContain('glpat-e2e')
-    expect(await badge()).toBe('none')
+    expect(await badge()).toContain('in sync with Git')           // always visible once a collection has been synced
+
+    // upgrading from an older build (no recorded link, state version 2) must keep the token and still show the status
+    await page.evaluate(() => { const raw = JSON.parse(localStorage.getItem('inspectly:git')); delete raw.state.links; raw.version = 2; localStorage.setItem('inspectly:git', JSON.stringify(raw)) })
+    await page.reload({ waitUntil: 'networkidle0' })
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('inspectly:git')).state.tokens.gitlab)).toBe('glpat-e2e')
+    expect(await badge()).toContain('in sync with Git')
 
     // local edit → ↑
     await setUrl(page, 'https://example.test/edited')
@@ -108,7 +114,7 @@ describe('Git sync (fake GitLab)', () => {
     await syncDialog(); await clickText(page, 'button', 'Sync')
     await page.waitForFunction(() => document.querySelector('dialog[open]')?.innerText.includes('Everything is in sync'), { timeout: 10_000 })
     await closeDialog()
-    expect(await badge()).toBe('none')
+    expect(await badge()).toContain('in sync with Git')
     expect(Object.values(gitlab.files()).some((t) => t.includes('example.test/edited'))).toBe(true)
 
     // a teammate changes another request → ↓ after the background check, then pull
@@ -121,6 +127,6 @@ describe('Git sync (fake GitLab)', () => {
     await clickText(page, 'button', 'Sync')
     await page.waitForFunction(() => document.querySelector('dialog[open]')?.innerText.includes('Everything is in sync'), { timeout: 10_000 })
     await closeDialog()
-    expect(await badge()).toBe('none')
+    expect(await badge()).toContain('in sync with Git')
   }))
 })
