@@ -1,5 +1,5 @@
 import type { Collection, Environment } from '@/types/workspace'
-import { commitFiles, getHead, listJson, readBlobs, type GhTarget, type Head } from './github'
+import type { GitProvider, Head } from './providers/types'
 import { collectionToFiles, environmentsToFiles, filesToCollection, filesToEnvironments, mergeLocalEnvValues, mergeLocalSecrets, slug, type Files } from './format'
 
 export interface SyncConfig { base: string; includeEnvironments: boolean }
@@ -32,30 +32,30 @@ const ownedByCollection = (path: string, c: Collection, cfg: SyncConfig) => {
   return path.startsWith(p + collectionDir(c) + '/') || (cfg.includeEnvironments && path.startsWith(p + 'environments/'))
 }
 
-export interface Remote { head: Head; files: Files }
+export interface Remote { head: Head; files: Files; refs: Record<string, string> }
 
 /** Reads the remote files relevant to `c` (its folder and optionally environments). */
-export async function fetchRemote(t: GhTarget, c: Collection, cfg: SyncConfig): Promise<Remote> {
-  const head = await getHead(t)
-  const all = await listJson(t, head, prefixOf(cfg.base))
-  const wanted = Object.fromEntries(Object.entries(all).filter(([p]) => ownedByCollection(p, c, cfg)))
-  return { head, files: await readBlobs(t, wanted) }
+export async function fetchRemote(t: GitProvider, c: Collection, cfg: SyncConfig): Promise<Remote> {
+  const head = await t.getHead()
+  const all = await t.listJson(head, prefixOf(cfg.base))
+  const refs = Object.fromEntries(Object.entries(all).filter(([p]) => ownedByCollection(p, c, cfg)))
+  return { head, refs, files: await t.readFiles(head, refs) }
 }
 
-export interface Preview { head: Head; local: Files; remote: Files; diff: FileDiff; remoteExists: boolean }
+export interface Preview { head: Head; local: Files; remote: Files; refs: Record<string, string>; diff: FileDiff; remoteExists: boolean }
 
-export async function preview(t: GhTarget, c: Collection, envs: Environment[], cfg: SyncConfig): Promise<Preview> {
+export async function preview(t: GitProvider, c: Collection, envs: Environment[], cfg: SyncConfig): Promise<Preview> {
   const remote = await fetchRemote(t, c, cfg)
   const local = localFiles(c, envs, cfg)
-  return { head: remote.head, local, remote: remote.files, diff: diffFiles(local, remote.files), remoteExists: Object.keys(remote.files).some((p) => p.endsWith('inspectman.collection.json')) }
+  return { head: remote.head, local, remote: remote.files, refs: remote.refs, diff: diffFiles(local, remote.files), remoteExists: Object.keys(remote.files).some((p) => p.endsWith('inspectman.collection.json')) }
 }
 
 /** Pushes the local state as ONE commit on top of `head`. Only files under this collection's folder (and environments) are touched. */
-export async function push(t: GhTarget, pv: Preview, message: string): Promise<{ sha: string; changed: number }> {
+export async function push(t: GitProvider, pv: Preview, message: string): Promise<{ sha: string; changed: number }> {
   const put: Files = {}
   for (const p of [...pv.diff.added, ...pv.diff.modified]) put[p] = pv.local[p]
   const changed = Object.keys(put).length + pv.diff.removed.length
-  const sha = await commitFiles(t, pv.head, { put, remove: pv.diff.removed, message })
+  const sha = await t.commit(pv.head, { put, remove: pv.diff.removed, message, existing: pv.refs })
   return { sha, changed }
 }
 

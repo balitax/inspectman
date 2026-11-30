@@ -227,12 +227,21 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 - Use your normal Git workflow on the folder, or sync directly with GitHub (below).
 - Needs a Chromium browser for the folder picker. Import also works in other browsers through a fallback.
 
-**Sync with GitHub** (collection menu → *Sync with GitHub...*): enter `owner/name`, branch, an optional folder, and a fine-grained token with *Contents: Read and write* on that repo. *Compare* lists added/different/removed files, then:
+**Sync with Git** (collection menu → *Sync with Git...*): pick a provider, enter the repository, branch, an optional folder and an access token. *Compare* lists added/different/removed files, then:
 
-- **Push** creates a single commit on the branch (fast-forward only, never a force push). Only that collection's folder (and environments, if enabled) is touched.
+| Provider | Repository | Token | Self-hosted |
+|---|---|---|---|
+| GitHub | `owner/name` | Fine-grained PAT, *Contents: Read and write* | GitHub Enterprise Server (`/api/v3`) |
+| GitLab | `group/subgroup/project` | Token with `api` scope, Developer role or higher | gitlab.com or self-managed |
+| Gitea / Forgejo / Codeberg | `owner/name` | Token with `repository` write scope (Gitea 1.20+ for atomic commits) | Yes |
+| Bitbucket Cloud | `workspace/repo` | Repository access token, or username + app password | Cloud only |
+
+- **Push** creates a single commit on the branch. Only that collection's folder (and environments, if enabled) is touched. If the branch moved in the meantime the push is refused (GitHub enforces fast-forward server-side; the other providers are checked right before the commit, which leaves a very small race window).
 - **Pull** replaces local requests with the repo's version, keeping your local secrets, environment values and unsaved tabs.
 - If the branch has commits you haven't pulled, the dialog warns you; pushing anyway adds a commit on top, so nothing is lost from history.
-- The token is stored only in this browser (switch off *Remember token* to keep it in memory). Requests go straight to `api.github.com`.
+- Tokens (one per provider) stay in this browser; switch off *Remember token* to keep them in memory only. Requests go straight to the Git host, never through an Inspectman server.
+- Self-hosted servers must allow CORS for the web app and use a certificate your browser trusts. The Chrome extension is not subject to CORS. Bitbucket's API may block browser origins, so use the extension for it.
+- The GitHub adapter was exercised against the real API model; GitLab, Gitea and Bitbucket were verified against in-memory servers that follow their documentation, plus a local HTTP server for GitLab. Please report any differences you see on a real server.
 
 ## AI assistant (bring your own key)
 
