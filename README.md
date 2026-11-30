@@ -210,7 +210,7 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 
 ### Swagger / OpenAPI docs from a collection
 
-Collection menu → *Swagger / OpenAPI docs (HTML)*, *Export OpenAPI 3 (JSON)* or *(YAML)*. The spec is generated from what the collection already contains:
+Collection menu → *Swagger / OpenAPI docs...*, then choose a format: a ready-to-share **Swagger page** (HTML), or the raw **OpenAPI 3 spec** as JSON or YAML (for importing into other tools, generating SDKs, contract tests or a docs portal). The dialog also lists notes (skipped requests, duplicates) before you download. The spec is generated from what the collection already contains:
 
 - **Servers and paths** from request URLs (`{{baseUrl}}` is resolved with the active environment, otherwise it becomes a server variable; `{{id}}` and `:id` in paths become path parameters).
 - **Parameters** from query params and custom headers; **request bodies** (JSON schemas are inferred from the body, plus form-urlencoded and multipart with file fields).
