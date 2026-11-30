@@ -207,11 +207,10 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 | Collection documentation | | Markdown, HTML |
 | Run results | | JSON |
 | Whole workspace backup | JSON (merge or replace) | JSON |
-| Git-friendly folder | Yes (*Import from folder*) | Yes (*Export to folder*) |
 
 ### Collections in Git
 
-*Export to folder (Git)...* on a collection writes one file per request, so reviews and diffs show real changes:
+*Sync with Git...* on a collection shares it with your team through a Git repository. Each request is stored as its own file, so reviews and diffs show real changes:
 
 ```
 <repo>/
@@ -221,13 +220,10 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
   environments/prod.env.json          # variable names only
 ```
 
-- Output is deterministic (sorted keys, no random ids), and only changed files are rewritten.
+- Output is deterministic (sorted keys, no random ids), so diffs only show real changes.
 - **Secrets are never written**: tokens, passwords, API key values, OAuth secrets/tokens, and environment values stay local.
-- *Import from folder* matches by id: an existing collection is updated in place, keeping your local secrets, environment values and unsaved tabs.
-- Use your normal Git workflow on the folder, or sync directly with your Git host (below).
-- Needs a Chromium browser for the folder picker. Import also works in other browsers through a fallback.
 
-**Sync with Git** (collection menu → *Sync with Git...*): pick a provider, enter the repository, branch, an optional folder and an access token. *Compare* lists added/different/removed files, then:
+**Sync with Git** (collection menu → *Sync with Git...*): pick a provider, enter the repository, branch, an optional folder and an access token.
 
 | Provider | Repository | Token | Self-hosted |
 |---|---|---|---|

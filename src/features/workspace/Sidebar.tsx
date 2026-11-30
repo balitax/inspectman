@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Braces, Cable, Check, FileText, PlayCircle, Radio, ChevronRight, Copy, Download, FileCode2, GitBranch, FolderInput, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
+import { Braces, Cable, Check, FileText, PlayCircle, Radio, ChevronRight, Copy, Download, FileCode2, GitBranch, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
 import { MethodBadge, StatusBadge, requestLabel } from '@/components/ui/Badges'
 import { IconButton } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
@@ -13,8 +13,6 @@ import { parseImportFile } from '@/lib/client/import'
 import { collectionToHtml, collectionToMarkdown } from '@/lib/client/docs'
 import { toPostmanCollection } from '@/lib/client/postman-export'
 import { download } from '@/lib/export'
-import { canPickDirectory, exportCollectionToFolder, importFromFileList, importFromFolder, type ImportSummary } from '@/lib/git/actions'
-import { PickerCancelled } from '@/lib/git/disk'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 import { useRequestStore } from '@/stores/request-store'
@@ -130,22 +128,6 @@ function FolderTree({ node, collectionId, depth, forceOpen, onRun }: { node: Fol
   )
 }
 
-const importSummary = (r: ImportSummary) => {
-  const parts = r.collections.map((c) => `${c.updated ? 'updated' : 'added'} “${c.name}” (${c.requests} request${c.requests === 1 ? '' : 's'})`)
-  if (r.environments) parts.push(`${r.environments} environment${r.environments === 1 ? '' : 's'}`)
-  return parts.join(' · ')
-}
-
-async function exportToFolder(c: Collection) {
-  if (!canPickDirectory()) { toast.error('Exporting to a folder needs a Chromium browser (Chrome, Edge, Brave).'); return }
-  try {
-    const r = await exportCollectionToFolder(c, { environments: true })
-    toast.success(`Wrote “${c.name}” to ${r.folder}/${r.dir} — ${r.written} changed, ${r.unchanged} unchanged${r.removed ? `, ${r.removed} removed` : ''}. Secrets were left out.`)
-  } catch (e) {
-    if (!(e instanceof PickerCancelled)) toast.error(e instanceof Error ? e.message : 'Could not write to the folder')
-  }
-}
-
 function CollectionRow({ c, q, onSettings, onRun, onSync }: { c: Collection; q: string; onSettings: (id: string) => void; onRun: RunHandler; onSync: (id: string) => void }) {
   const { addRequestTo, deleteCollection, renameCollection } = useWorkspaceStore()
   const [open, setOpen] = useState(true)
@@ -182,7 +164,6 @@ function CollectionRow({ c, q, onSettings, onRun, onSync }: { c: Collection; q: 
               { label: 'Export docs (HTML page)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.html`, collectionToHtml(c), 'text/html'); toast.success(`Documentation exported for “${c.name}”`) } },
               { label: 'Export (Postman v2.1)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.postman_collection.json`, JSON.stringify(toPostmanCollection(c), null, 2), 'application/json'); toast.success(`Exported “${c.name}”`) } },
               { label: 'Sync with Git (GitHub, GitLab…)…', icon: <GitBranch className="h-3.5 w-3.5" />, onSelect: () => onSync(c.id) },
-              { label: 'Export to folder (Git)…', icon: <GitBranch className="h-3.5 w-3.5" />, onSelect: () => void exportToFolder(c) },
               { label: 'Delete collection', icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: () => deleteCollection(c.id) },
             ]} />
           </span>
@@ -212,19 +193,6 @@ export function Sidebar() {
   const q = query.trim().toLowerCase()
 
   const recent = useMemo(() => [...history].reverse().filter((r) => !q || r.url.toLowerCase().includes(q)).slice(0, 100), [history, q])
-
-  const folderInput = useRef<HTMLInputElement>(null)
-  const importFolder = async () => {
-    if (!canPickDirectory()) { folderInput.current?.click(); return }
-    try { toast.success(`Imported folder: ${importSummary(await importFromFolder())}`) }
-    catch (e) { if (!(e instanceof PickerCancelled)) toast.error(e instanceof Error ? e.message : 'Could not read the folder') }
-  }
-  const importFolderFiles = async (list: FileList | null) => {
-    if (!list?.length) return
-    try { toast.success(`Imported folder: ${importSummary(await importFromFileList(list))}`) }
-    catch (e) { toast.error(e instanceof Error ? e.message : 'Could not read the folder') }
-    if (folderInput.current) folderInput.current.value = ''
-  }
 
   const importFile = async (file?: File) => {
     if (!file) return
@@ -263,8 +231,6 @@ export function Sidebar() {
             <div className="mt-1 border-t border-border/60 pt-1">
               <button onClick={() => createCollection('New collection')} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg"><FolderPlus className="h-3.5 w-3.5" />New collection</button>
               <button onClick={() => fileInput.current?.click()} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg" title="Postman Collection/Environment or OpenAPI/Swagger (.json, .yaml)"><Upload className="h-3.5 w-3.5" />Import file…</button>
-              <button onClick={() => void importFolder()} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg" title="Open a folder written by “Export to folder (Git)” — e.g. a Git repo checkout"><FolderInput className="h-3.5 w-3.5" />Import from folder (Git)…</button>
-              <input ref={folderInput} type="file" hidden aria-label="Import collection folder" onChange={(e) => void importFolderFiles(e.target.files)} {...{ webkitdirectory: '' }} />
               <button onClick={() => setCurlOpen(true)} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg"><Terminal className="h-3.5 w-3.5" />Import cURL…</button>
               <input ref={fileInput} type="file" accept=".json,.yaml,.yml,application/json" hidden aria-label="Import Postman, OpenAPI or Swagger file" onChange={(e) => void importFile(e.target.files?.[0])} />
             </div>
