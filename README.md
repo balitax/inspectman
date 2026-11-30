@@ -13,6 +13,8 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/balitax/inspectly-app/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/balitax/inspectly-app/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green" /></a>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white" />
   <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" />
   <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white" />
@@ -39,6 +41,7 @@
 - [Privacy & security](#privacy--security)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Architecture](#architecture)
+- [Development](#development)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
 - [Acknowledgements](#acknowledgements)
@@ -167,7 +170,7 @@ Statistics, Mocks, Assistant and Settings are available in both. The panel follo
 
 ## Scripting
 
-Pre-request and post-response scripts use the Postman `pm.*` API and run in an **isolated QuickJS virtual machine** (WebAssembly, with an automatic plain-JavaScript fallback when the page's CSP forbids WebAssembly). The VM has no network, DOM, timers or extension APIs, is stopped after 3 seconds, and is limited in memory.
+Pre-request and post-response scripts use the Postman `pm.*` API and run in an **isolated QuickJS virtual machine inside a Web Worker** (WebAssembly, with an automatic plain-JavaScript fallback when the page's CSP forbids WebAssembly). The VM has no network, DOM, timers or extension APIs and is limited in memory. Scripts are stopped after 3 seconds of CPU time; because they run off the main thread, a runaway script can't freeze the UI and is killed outright. The only way out of the sandbox is `pm.sendRequest`, which is performed (and logged in the Console and History) by Inspectman.
 
 ```js
 // Post-response script
@@ -186,9 +189,9 @@ pm.request.headers.upsert({ key: 'X-Request-Time', value: new Date().toISOString
 pm.request.url.query.add({ key: 'page', value: '2' });
 ```
 
-**Supported:** `pm.environment`, `pm.collectionVariables`, `pm.globals`, `pm.variables`, `pm.iterationData`; `pm.request` (method, URL, query, headers, body); `pm.response` (`json()`, `text()`, `code`, `responseTime`, `to.have.status` ...); `pm.test`; Chai-style `pm.expect`; `pm.info`; `pm.setNextRequest` in the Runner; `console.log`; `atob`/`btoa`; `require('chai')`; and legacy `tests[]` / `postman.*`.
+**Supported:** `pm.environment`, `pm.collectionVariables`, `pm.globals`, `pm.variables`, `pm.iterationData`; `pm.request` (method, URL, query, headers, body); `pm.response` (`json()`, `text()`, `code`, `responseTime`, `to.have.status` ...); `pm.test`; Chai-style `pm.expect`; `pm.sendRequest` (promise or callback style, max 20 per run); `pm.info`; `pm.setNextRequest` in the Runner; `console.log`; `atob`/`btoa`; `_` (lodash), `CryptoJS`, `moment` (loaded on demand) and `require('chai' | 'lodash' | 'crypto-js' | 'moment' | 'uuid')`; and legacy `tests[]` / `postman.*`.
 
-**Not yet:** `pm.sendRequest`, lodash, CryptoJS and moment. Folder-level scripts from imported collections are merged into each request.
+**Not yet:** form-data bodies in `pm.sendRequest`, `cheerio`, `tv4`, `xml2js`. Folder-level scripts from imported collections are merged into each request.
 
 Scripts in **imported** collections start **disabled**: read them, then enable *Run scripts in this collection* in the collection settings.
 
@@ -227,7 +230,7 @@ Use it to explain a request, diagnose a failure, generate a mock rule or TypeScr
 - **Local-first.** Collections, environments, mocks, settings and history are stored in your browser. History keeps the 200 most recent requests with bodies truncated at 100 KB; DevTools captures are never persisted.
 - **API keys** are stored in `localStorage` unencrypted unless you turn off *Remember API keys* (then they live in memory only). OAuth tokens are stored with the request or collection they belong to.
 - **Backups** exclude credentials (tokens, passwords, secret variables) unless you opt in, and never contain AI API keys. Generated documentation never prints secrets.
-- **Sandboxed scripts.** No network access from inside the VM; imported scripts are off until you enable them.
+- **Sandboxed scripts.** No direct network access from inside the VM (only the logged `pm.sendRequest`); imported scripts are off until you enable them.
 - **Masking.** Authorization and Cookie headers and sensitive JSON fields can be masked in the UI; AI context is always masked.
 - **Extension permissions**, and why:
   - `host_permissions: <all_urls>`: send requests to any host without CORS.
@@ -263,6 +266,9 @@ src/
     ai/         providers and context building
   extension/    background service worker, DevTools page
   types/  data/  hooks/
+tests/          Vitest suites (mirrors src/)
+scripts/        check-dist.mjs — sanity checks for the built extension
+.github/        CI, release workflow, issue and PR templates
 ```
 
 Design notes:
@@ -275,19 +281,31 @@ Design notes:
 
 Stack: React 19, TypeScript (strict), Vite, Tailwind CSS, Zustand, Recharts, Lucide, `react-markdown`, QuickJS (WebAssembly and asm.js builds), `js-yaml`. Fonts (Inter, JetBrains Mono) are bundled, so everything works offline.
 
+## Development
+
+```bash
+npm run typecheck     # TypeScript (the tests are type-checked too)
+npm test              # Vitest: ~180 tests (see below)
+npm run test:watch
+npx vite build && npm run check:dist
+```
+
+**Tests** (`tests/`) run in Node with no browser and cover the logic that matters most: variable resolution, request building, cURL / Postman / OpenAPI import and export, code generation, assertions, JSONPath, OAuth 2.0 / Digest / AWS SigV4 (against the RFC and AWS reference vectors), the `pm.*` script engine (including `pm.sendRequest`, bundled libraries, timeouts and isolation), the request pipeline and Collection Runner, backup and restore, persistence, and WebSocket / SSE against real local servers.
+
+**`npm run check:dist`** verifies the built extension: no files starting with `_` (Chrome refuses to load them), the CSP needed for the script sandbox, an unchanged permission set, only local resources in the HTML entry points, and that the script worker and library chunks were emitted.
+
+**CI** (`.github/workflows/ci.yml`) runs typecheck, tests, build and `check:dist` on Node 20.19 and 22, and uploads the packaged extension as an artifact. **Releases:** push a tag such as `v0.2.0` and `.github/workflows/release.yml` builds the extension and attaches the zip to a GitHub release.
+
 ## Roadmap
 
-Done recently: OAuth 2.0, Digest and AWS Signature v4 · WebSocket and Server-Sent Events · workspace backup/restore · request timeouts · generated API docs.
+Done recently: automated tests and CI · `pm.sendRequest`, lodash/CryptoJS/moment and a Worker-based script engine · OAuth 2.0, Digest and AWS Signature v4 · WebSocket and Server-Sent Events · workspace backup/restore · request timeouts · generated API docs.
 
-- [ ] `pm.sendRequest` and bundled lodash, CryptoJS and moment for scripts
-- [ ] Run the script engine in a Web Worker for hard timeouts
 - [ ] gRPC-Web (native gRPC is not possible from a browser)
 - [ ] Hawk and NTLM auth
-- [ ] Automated test suite and CI
 
 ## Contributing
 
-Issues and pull requests are welcome. Please run `npm run typecheck` and `npm run build` before opening a PR, and keep changes focused.
+Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the checks to run, and the pitfalls to avoid. Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 
@@ -298,4 +316,4 @@ Inspectman is an independent project and is **not affiliated with, endorsed by, 
 
 ## License
 
-No license has been chosen yet; until one is added, all rights are reserved by the author.
+[MIT](LICENSE) © Inspectman contributors.

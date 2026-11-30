@@ -175,19 +175,18 @@ Object.defineProperty(__request, 'url', { get: function () { return __urlObj; },
 __request.addHeader = function (h) { __reqHeaders.add(h); };
 __request.removeHeader = function (k) { __reqHeaders.remove(k); };
 
-var __response;
-if (C.response) {
-  var R = C.response, rh = new PropList(R.headers);
+function __mkResponse(R) {
+  var rh = new PropList(R.headers);
   var __ct = function () { return String(rh.get('content-type') || ''); };
   var okRange = function (a, b) { return R.code >= a && R.code < b; };
-  __response = {
+  var chk = function (ok, msg) { if (!ok) throw new AssertionError(msg); };
+  var resp = {
     code: R.code, status: R.status, responseTime: R.responseTime, responseSize: R.size, headers: rh,
     json: function () { try { return JSON.parse(R.body); } catch (e) { throw new Error('Response body is not valid JSON: ' + e.message); } },
     text: function () { return R.body; },
     reason: function () { return R.status; }
   };
-  var chk = function (ok, msg) { if (!ok) throw new AssertionError(msg); };
-  __response.to = {
+  resp.to = {
     have: {
       status: function (v) { if (typeof v === 'number') chk(R.code === v, 'expected response to have status code ' + v + ' but got ' + R.code); else chk(R.status === v, 'expected response to have status reason ' + __insp(v) + ' but got ' + __insp(R.status)); },
       header: function (k, v) { chk(rh.has(k), 'expected response to have header ' + __insp(k)); if (v !== undefined) chk(rh.get(k) === v, 'expected header ' + k + ' to be ' + __insp(v) + ' but got ' + __insp(rh.get(k))); },
@@ -197,9 +196,40 @@ if (C.response) {
     be: {}
   };
   [['ok', function () { return R.code === 200; }], ['success', function () { return okRange(200, 300); }], ['redirection', function () { return okRange(300, 400); }], ['clientError', function () { return okRange(400, 500); }], ['serverError', function () { return okRange(500, 600); }], ['error', function () { return okRange(400, 600); }], ['json', function () { return /json/i.test(__ct()); }], ['html', function () { return /html/i.test(__ct()); }], ['text', function () { return /text/i.test(__ct()); }]].forEach(function (d) {
-    Object.defineProperty(__response.to.be, d[0], { get: function () { chk(d[1](), 'expected response to be ' + d[0] + ' (status ' + R.code + ')'); return true; } });
+    Object.defineProperty(resp.to.be, d[0], { get: function () { chk(d[1](), 'expected response to be ' + d[0] + ' (status ' + R.code + ')'); return true; } });
   });
-  Object.defineProperty(__response.to, 'not', { get: function () { return { have: { status: function (v) { chk(R.code !== v, 'expected response not to have status ' + v); }, header: function (k) { chk(!rh.has(k), 'expected response not to have header ' + __insp(k)); } }, be: { get ok() { chk(R.code !== 200, 'expected response not to be ok'); return true; }, get error() { chk(!okRange(400, 600), 'expected response not to be an error'); return true; } } }; } });
+  Object.defineProperty(resp.to, 'not', { get: function () { return { have: { status: function (v) { chk(R.code !== v, 'expected response not to have status ' + v); }, header: function (k) { chk(!rh.has(k), 'expected response not to have header ' + __insp(k)); } }, be: { get ok() { chk(R.code !== 200, 'expected response not to be ok'); return true; }, get error() { chk(!okRange(400, 600), 'expected response not to be an error'); return true; } } }; } });
+  return resp;
+}
+var __response = C.response ? __mkResponse(C.response) : undefined;
+
+/* ---------- pm.sendRequest (the only way out of the sandbox; the host performs the request) ---------- */
+function __normReq(x) {
+  var r = typeof x === 'string' ? { url: x } : (x || {});
+  var headers = [];
+  var h = r.header || r.headers;
+  if (Array.isArray(h)) h.forEach(function (e) { if (e && !e.disabled && e.key) headers.push({ name: String(e.key), value: __replace(String(e.value)) }); });
+  else if (h && typeof h === 'object') Object.keys(h).forEach(function (k) { headers.push({ name: k, value: __replace(String(h[k])) }); });
+  var hasCT = headers.some(function (e) { return e.name.toLowerCase() === 'content-type'; });
+  var b = r.body, text;
+  if (typeof b === 'string') text = __replace(b);
+  else if (b && b.mode === 'raw') text = __replace(String(b.raw || ''));
+  else if (b && b.mode === 'urlencoded') {
+    text = (b.urlencoded || []).filter(function (e) { return e && !e.disabled; }).map(function (e) { return encodeURIComponent(e.key) + '=' + encodeURIComponent(__replace(String(e.value))); }).join('&');
+    if (!hasCT) headers.push({ name: 'Content-Type', value: 'application/x-www-form-urlencoded' });
+  } else if (b && b.mode === 'formdata') throw new Error('pm.sendRequest does not support form-data bodies');
+  var url = r.url && r.url.toString ? r.url.toString() : r.url;
+  if (!url) throw new Error('pm.sendRequest needs a URL');
+  return { url: __replace(String(url)), method: String(r.method || 'GET').toUpperCase(), headers: headers, body: text, timeoutMs: typeof r.timeout === 'number' ? r.timeout : undefined };
+}
+function __sendRequest(req, cb) {
+  var p;
+  try {
+    if (typeof __hostRequest !== 'function') throw new Error('pm.sendRequest is not available here');
+    p = __hostRequest(JSON.stringify(__normReq(req))).then(function (json) { return __mkResponse(JSON.parse(json)); }, function (e) { throw (e instanceof Error ? e : new Error(String(e))); });
+  } catch (e) { p = Promise.reject(e); }
+  if (typeof cb === 'function') return p.then(function (res) { cb(null, res); return res; }, function (err) { cb(err, undefined); });
+  return p;
 }
 
 /* ---------- pm.test / pm ---------- */
@@ -221,7 +251,7 @@ var pm = {
   test: __test, expect: expect,
   info: { eventName: C.event, iteration: (C.info && C.info.iteration) || 1, iterationCount: (C.info && C.info.iterationCount) || 1, requestName: __req.name, requestId: __req.id },
   cookies: { get: function () { return undefined; }, has: function () { return false; }, toObject: function () { return {}; } },
-  sendRequest: function () { throw new Error('pm.sendRequest is not supported yet in Inspectman scripts'); },
+  sendRequest: __sendRequest,
   setNextRequest: __setNext
 };
 globalThis.pm = pm;
@@ -241,7 +271,11 @@ if (C.response) {
 globalThis.tests = new Proxy({}, { set: function (t, name, v) { __tests.push({ name: String(name), passed: !!v, error: v ? null : 'assertion was false', pending: false }); return true; } });
 globalThis.require = function (name) {
   if (name === 'chai') return { expect: expect, assert: undefined };
-  throw new Error("Module '" + name + "' is not available in Inspectman scripts yet");
+  if (name === 'lodash' && typeof _ !== 'undefined') return _;
+  if (name === 'crypto-js' && typeof CryptoJS !== 'undefined') return CryptoJS;
+  if (name === 'moment' && typeof moment !== 'undefined') return moment;
+  if (name === 'uuid') return { v4: __DYN['$guid'] };
+  throw new Error("Module '" + name + "' is not available in Inspectman scripts. Available: chai, lodash, crypto-js, moment, uuid");
 };
 globalThis.AssertionError = AssertionError;
 

@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+    validations: { required: true }
+  - type: textarea
+    id: alt
+    attributes:
+      label: Alternatives you've considered
+  - type: input
+    id: postman
+    attributes:
+      label: Is this a Postman feature you miss? Which one?

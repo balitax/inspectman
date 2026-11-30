@@ -1,0 +1,39 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Please don't paste real tokens, passwords or private URLs.** For security problems, use the private reporting link in [SECURITY.md](../blob/main/SECURITY.md) instead.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options: [Web app, Chrome extension (app tab), Chrome extension (DevTools panel)]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Workspace ...\n2. ..."
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Inspectman version / commit
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 142 on macOS
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output or screenshots
+      description: From the in-app Console or the browser DevTools console. Redact secrets.

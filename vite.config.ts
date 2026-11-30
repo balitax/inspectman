@@ -17,6 +17,17 @@ export default defineConfig({
   plugins: [react(), dropMjsAssets()],
   resolve: { alias: [{ find: '@', replacement: here('./src') }, { find: /^module$/, replacement: here('./src/lib/script/node-module-stub.ts') }] },
   base: './',
+  // The script engine runs in a module Web Worker (needs ES format so it can code-split the WASM/asm.js builds and libraries).
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: {
+        entryFileNames: (chunk) => `assets/${noUnderscore(chunk.name)}-[hash].js`,
+        chunkFileNames: (chunk) => `assets/${noUnderscore(chunk.name)}-[hash].js`,
+        assetFileNames: (asset) => `assets/${noUnderscore((asset.names?.[0] ?? 'asset').replace(/\.[^.]+$/, ''))}-[hash][extname]`,
+      },
+    },
+  },
   build: {
     rollupOptions: {
       input: { index: here('./index.html'), devtools: here('./devtools.html'), background: here('./src/extension/background.ts') },

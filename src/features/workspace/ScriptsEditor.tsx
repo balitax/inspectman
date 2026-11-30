@@ -49,7 +49,7 @@ export function ScriptsEditor({ pre, test, onPre, onTest, collectionScriptsOff, 
         {snippets.map(([label, code]) => <Button key={label} size="sm" variant="ghost" onClick={() => insert(code)}>{label}</Button>)}
       </div>
       {hasCollectionScripts && <p className="text-2xs text-muted">This collection also has its own {which === 'pre' ? 'pre-request' : 'post-response'} script that runs first (see collection Settings).</p>}
-      <p className="flex items-start gap-1.5 text-2xs text-muted"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />Scripts run in an isolated sandbox with no network, DOM or timers, and are stopped after 3 seconds. Available: <span className="mono">pm.environment / collectionVariables / globals / variables, pm.request, pm.response, pm.test, pm.expect, console.log, atob/btoa</span>, <span className="mono">require('chai')</span>. Not yet: <span className="mono">pm.sendRequest</span>, lodash, CryptoJS, moment.</p>
+      <p className="flex items-start gap-1.5 text-2xs text-muted"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />Scripts run in an isolated sandbox (a Web Worker with QuickJS): no direct network, DOM or timers, stopped after 3 seconds of CPU time. <span className="mono">pm.sendRequest</span> is the only way out and goes through Inspectman, so every call shows up in the Console. Available: <span className="mono">pm.environment / collectionVariables / globals / variables, pm.request, pm.response, pm.test, pm.expect, pm.sendRequest, console.log, atob/btoa</span>, and <span className="mono">_ (lodash), CryptoJS, moment, require('chai' | 'uuid')</span>.</p>
     </div>
   )
 }

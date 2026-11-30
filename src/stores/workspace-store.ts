@@ -5,7 +5,7 @@ import { evaluateAssertions, extractValue } from '@/lib/client/assertions'
 import { acquireTokenSilently, canFetchSilently, tokenNeedsRefresh } from '@/lib/auth/oauth'
 import { buildResolved, kv, newDraft, parseQuery } from '@/lib/client/build'
 import { executeRequest, SendError } from '@/lib/client/send'
-import { diffVars, getScriptBackend, runScripts, type ScriptContext, type ScriptResult } from '@/lib/script/engine'
+import { diffVars, getScriptBackend, runScripts, type ScriptContext, type ScriptHost, type ScriptResult } from '@/lib/script/engine'
 import { tryParseJson } from '@/lib/formatting'
 import { explainUrlVariables, resolveVars, unresolvedVars } from '@/lib/client/vars'
 import { folderOf, isInFolder, titleOf } from '@/lib/client/folders'
@@ -163,6 +163,18 @@ export async function runDraft(d0: RequestDraft, collectionId: string | undefine
     }
   }
 
+  // pm.sendRequest: the sandbox has no network of its own — requests go through here, so they are logged, capped and cancellable.
+  let sendCount = 0
+  const scriptHost: ScriptHost = {
+    sendRequest: async (r) => {
+      if (++sendCount > 20) throw new Error('pm.sendRequest limit reached (20 per script run)')
+      const res = await executeRequest({ method: r.method as RequestDraft['method'], url: r.url, headers: r.headers, body: r.body, timeoutMs: r.timeoutMs ?? 15_000 }, useMockStore.getState().rules, opts.signal, { sendCookies: useSettingsStore.getState().sendCookies })
+      useRequestStore.getState().addMany([res])
+      consoleLog({ level: 'request', title: `[${title}] pm.sendRequest ${res.method} ${res.url}`, request: res })
+      return { code: res.status, status: res.statusText, headers: res.responseHeaders.map((h) => ({ key: h.name, value: h.value })), body: res.responseBody ?? '', responseTime: res.duration, size: res.size }
+    },
+  }
+
   let d = d0
   let local: Record<string, string> = {}
   let nextRequest: RunOutcome['nextRequest']
@@ -170,7 +182,7 @@ export async function runDraft(d0: RequestDraft, collectionId: string | undefine
   // ---- pre-request script
   if (preBlocks.length) {
     const { ctx, before } = scriptCtx('prerequest', d, undefined)
-    const res = await runScripts(preBlocks, ctx)
+    const res = await runScripts(preBlocks, ctx, scriptHost)
     noteBackend()
     scriptLog(res.logs)
     applyScriptVars(res, before, collectionId, log)
@@ -249,7 +261,7 @@ export async function runDraft(d0: RequestDraft, collectionId: string | undefine
   // ---- test script (sees values saved by the extractions above)
   if (testBlocks.length) {
     const { ctx: sctx, before } = scriptCtx('test', d, request)
-    const res = await runScripts(testBlocks, sctx)
+    const res = await runScripts(testBlocks, sctx, scriptHost)
     noteBackend()
     scriptLog(res.logs)
     applyScriptVars(res, before, collectionId, log)
