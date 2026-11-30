@@ -4,19 +4,26 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
-### Fixed
-- GitLab: pushing to an existing branch failed with “A branch called 'main' already exists”.
-- Git hosts: a rejected push (protected branch, permissions) was reported as “branch changed”; the server's reason is now shown.
+## [0.2.0] - 2026-12-01
+
+Team collaboration and generated API docs.
 
 ### Added
-- Landing page (`site/`) with a manual GitHub Pages workflow.
-- Browser end-to-end tests (Puppeteer) running in CI against the production build.
-- Descriptions (Markdown) for requests, folders and collections, shown in generated docs and OpenAPI, and kept in Postman import/export and Git sync.
-- Sync status badges in the sidebar (unpushed local changes / new commits on the remote).
-- Swagger / OpenAPI docs generator: export a collection as OpenAPI 3.0 (JSON or YAML) or a self-contained Swagger UI page.
-- Collections stored as one deterministic file per request (the format behind Git sync), with secrets excluded.
-- Sync a collection with Git: compare, pull and push as a single commit on GitHub (incl. Enterprise), GitLab (gitlab.com and self-managed), Gitea/Forgejo and Bitbucket Cloud. Secrets are never pushed.
-- One-click **Sync**: a per-file three-way comparison (yours / teammates' / last sync) pushes your changes, pulls theirs, and only asks you to choose when both of you changed the same request.
+- **Sync with Git.** Share a collection through GitHub (incl. Enterprise), GitLab (gitlab.com and self-managed), Gitea/Forgejo or Bitbucket Cloud. Each request is stored as its own file, so edits merge cleanly and show up in normal reviews.
+- **One-click Sync.** A per-file three-way comparison (yours, your teammates', and the last sync) pushes your changes as a single commit, pulls theirs, and only asks you to choose *Keep mine* or *Take theirs* when you both changed the same request. Secrets (tokens, passwords, environment values) are never pushed, and a pull keeps yours.
+- **Sync status in the sidebar:** in sync, unpushed changes, or new commits on the remote, checked in the background (can be turned off).
+- **Swagger / OpenAPI docs.** Export a collection as a Swagger UI page or as an OpenAPI 3 spec (JSON or YAML), generated from requests, saved examples, auth and descriptions.
+- **Descriptions (Markdown)** for requests, folders and collections, shown in generated docs and OpenAPI and kept in Postman import/export and Git sync.
+- Browser end-to-end tests that run in CI, and a static landing page (`site/`).
+
+### Fixed
+- Git hosts: a rejected push (protected branch, permissions) is now reported with the server's reason instead of “branch changed”.
+- GitLab: pushing to an existing branch no longer fails with “A branch called 'main' already exists”.
+
+### Known limitations
+- The GitLab, Gitea/Forgejo and Bitbucket adapters are tested against in-memory servers that follow each provider's documentation, not against live servers yet. Please report any differences.
+- On providers other than GitHub, the fast-forward check happens right before the commit, which leaves a very small race window; nothing is ever force-pushed.
+- Self-hosted Git servers must allow CORS for the web app; the Chrome extension is not subject to CORS. Bitbucket's API may block browser origins, so use the extension for it.
 
 ## [0.1.0] - 2026-11-30
 
