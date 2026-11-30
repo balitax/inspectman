@@ -224,7 +224,7 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 - Output is deterministic (sorted keys, no random ids), and only changed files are rewritten.
 - **Secrets are never written**: tokens, passwords, API key values, OAuth secrets/tokens, and environment values stay local.
 - *Import from folder* matches by id: an existing collection is updated in place, keeping your local secrets, environment values and unsaved tabs.
-- Use your normal Git workflow on the folder, or sync directly with GitHub (below).
+- Use your normal Git workflow on the folder, or sync directly with your Git host (below).
 - Needs a Chromium browser for the folder picker. Import also works in other browsers through a fallback.
 
 **Sync with Git** (collection menu → *Sync with Git...*): pick a provider, enter the repository, branch, an optional folder and an access token. *Compare* lists added/different/removed files, then:
@@ -236,9 +236,20 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 | Gitea / Forgejo / Codeberg | `owner/name` | Token with `repository` write scope (Gitea 1.20+ for atomic commits) | Yes |
 | Bitbucket Cloud | `workspace/repo` | Repository access token, or username + app password | Cloud only |
 
-- **Push** creates a single commit on the branch. Only that collection's folder (and environments, if enabled) is touched. If the branch moved in the meantime the push is refused (GitHub enforces fast-forward server-side; the other providers are checked right before the commit, which leaves a very small race window).
-- **Pull** replaces local requests with the repo's version, keeping your local secrets, environment values and unsaved tabs.
-- If the branch has commits you haven't pulled, the dialog warns you; pushing anyway adds a commit on top, so nothing is lost from history.
+**One button: Sync.** Inspectman remembers what each file looked like at your last sync and compares it with both your copy and the repository:
+
+| Who changed the file | What Sync does |
+|---|---|
+| Only you | Pushes it |
+| Only a teammate | Pulls it into your collection |
+| Both of you, different requests | Does both. Each request is its own file, so these never conflict |
+| Both of you, the *same* request | Asks you to *Keep mine* or *Take theirs* for that request |
+| New or deleted | Added or deleted on the other side |
+
+- Everything you push goes up as **one commit** (you can write the message), never a force push. If the branch moves while you sync, nothing is overwritten and you just sync again.
+- Pulling keeps your local secrets, environment values and unsaved tabs.
+- Why one file per request (not one big file)? Two people editing different requests would otherwise always conflict, and Git diffs and reviews stay readable.
+- On GitHub the fast-forward check is enforced by the server; on the other providers it is checked right before the commit, which leaves a very small race window.
 - Tokens (one per provider) stay in this browser; switch off *Remember token* to keep them in memory only. Requests go straight to the Git host, never through an Inspectman server.
 - Self-hosted servers must allow CORS for the web app and use a certificate your browser trusts. The Chrome extension is not subject to CORS. Bitbucket's API may block browser origins, so use the extension for it.
 - **Status:** all four adapters are tested against in-memory servers that follow each provider's documentation (plus a local HTTP server for GitLab in a real browser). They have not yet been run against live servers, so please report any differences you find.

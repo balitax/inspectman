@@ -19,10 +19,10 @@ interface GitState {
   tokens: Record<ProviderKind, string>
   rememberToken: boolean
   /** Commit seen at the last successful pull/push, per collection id */
-  synced: Record<string, { sha: string; at: number }>
+  synced: Record<string, { sha: string; at: number; /** path → hash of each file at the last sync */ hashes?: Record<string, string> }>
   setToken: (kind: ProviderKind, token: string) => void
   set: (patch: Partial<Pick<GitState, 'provider' | 'baseUrl' | 'username' | 'repo' | 'branch' | 'base' | 'includeEnvironments' | 'rememberToken'>>) => void
-  markSynced: (collectionId: string, sha: string) => void
+  markSynced: (collectionId: string, sha: string, hashes?: Record<string, string>) => void
 }
 
 export const useGitStore = create<GitState>()(persist(
@@ -30,7 +30,7 @@ export const useGitStore = create<GitState>()(persist(
     provider: 'github', baseUrl: '', username: '', repo: '', branch: 'main', base: '', includeEnvironments: true, tokens: { github: '', gitlab: '', gitea: '', bitbucket: '' }, rememberToken: true, synced: {},
     set: (patch) => set(patch),
     setToken: (kind, token) => set((st) => ({ tokens: { ...st.tokens, [kind]: token } })),
-    markSynced: (id, sha) => set((s) => ({ synced: { ...s.synced, [id]: { sha, at: Date.now() } } })),
+    markSynced: (id, sha, hashes) => set((s) => ({ synced: { ...s.synced, [id]: { sha, at: Date.now(), hashes: hashes ?? s.synced[id]?.hashes } } })),
   }),
   {
     name: 'inspectly:git',
