@@ -241,7 +241,7 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 - If the branch has commits you haven't pulled, the dialog warns you; pushing anyway adds a commit on top, so nothing is lost from history.
 - Tokens (one per provider) stay in this browser; switch off *Remember token* to keep them in memory only. Requests go straight to the Git host, never through an Inspectman server.
 - Self-hosted servers must allow CORS for the web app and use a certificate your browser trusts. The Chrome extension is not subject to CORS. Bitbucket's API may block browser origins, so use the extension for it.
-- The GitHub adapter was exercised against the real API model; GitLab, Gitea and Bitbucket were verified against in-memory servers that follow their documentation, plus a local HTTP server for GitLab. Please report any differences you see on a real server.
+- **Status:** all four adapters are tested against in-memory servers that follow each provider's documentation (plus a local HTTP server for GitLab in a real browser). They have not yet been run against live servers, so please report any differences you find.
 
 ## AI assistant (bring your own key)
 
