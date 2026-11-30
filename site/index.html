@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspectman: an API client and HTTP inspector for your browser</title>
+<meta name="description" content="Build and send requests, capture what a page really sends, and share collections with your team through Git. Free, open source, no account and no backend.">
+<meta name="theme-color" content="#F3F5F9">
+<link rel="icon" type="image/png" href="img/favicon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="Inspectman: your API traffic, under control">
+<meta property="og:description" content="An API client and HTTP inspector for your browser. Share collections through Git. Free, open source, no account.">
+<meta property="og:image" content="https://balitax.github.io/inspectman/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preload" href="fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="nav" aria-label="Main">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="Inspectman home"><img src="img/logo.png" width="30" height="30" alt=""><span>Inspectman</span></a>
+    <ul class="links">
+      <li><a href="#build">Build</a></li>
+      <li><a href="#git">Collaborate</a></li>
+      <li><a href="#docs">Docs</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a href="https://github.com/balitax/inspectman">GitHub</a></li>
+    </ul>
+    <a class="btn btn-sm btn-primary" href="https://github.com/balitax/inspectman/releases/latest">Download</a>
+  </div>
+</nav>
+
+<main id="main">
+<header class="hero wrap" id="top">
+  <h1>Your API traffic.<br>Under control.</h1>
+  <p class="lead">Inspectman is an API client and HTTP inspector that lives in your browser. Build requests, capture what a page really sends, and share collections with your team through Git. No account, no backend.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="https://github.com/balitax/inspectman/releases/latest">Download the Chrome extension</a>
+    <a class="btn" href="https://github.com/balitax/inspectman">View on GitHub</a>
+  </div>
+  <p class="fine">Free and open source under the MIT license. Works in Chrome 114 and newer, or run the web app yourself.</p>
+
+  <figure class="stage">
+    <div class="window"><img src="img/workspace.webp" width="2160" height="1350" alt="The Inspectman workspace: a request with highlighted variables and a JSON response" fetchpriority="high"></div>
+    <figcaption class="trace" aria-label="Example request and response">
+      <p class="l" style="--d:.5s"><b class="m post">POST</b> <span>{{baseUrl}}/orders</span></p>
+      <p class="l" style="--d:1.2s"><b class="s ok">201 Created</b> <span class="dim">184 ms</span></p>
+      <p class="l json" style="--d:1.8s">{ "id": "ord_8f3a", "status": "paid" }</p>
+    </figcaption>
+  </figure>
+
+  <ul class="facts">
+    <li><strong>Local-first</strong><span>Collections, history and settings stay in your browser.</span></li>
+    <li><strong>Private</strong><span>Secrets never leave your machine when you sync or export.</span></li>
+    <li><strong>Open source</strong><span>MIT licensed. React, TypeScript and a sandboxed script engine.</span></li>
+    <li><strong>Tested</strong><span>More than 300 automated tests run on every push, in a real browser too.</span></li>
+  </ul>
+</header>
+
+<section class="row wrap" id="build">
+  <div class="copy">
+    <h2>Build requests the way you already think about them.</h2>
+    <p>Tabs, folders, variables and environments, with the auth you actually meet in the wild: OAuth 2.0 with PKCE, Digest and AWS Signature v4. Light or dark, your call.</p>
+    <ul class="ticks">
+      <li><code>{{variables}}</code> are highlighted in the URL bar, and undefined ones are explained instead of failing as a vague network error.</li>
+      <li>OAuth 2.0 tokens refresh on their own when you press Send.</li>
+      <li>WebSocket and Server-Sent Events clients, with message logs you can filter and download.</li>
+      <li>A collection runner with CSV and JSON data files.</li>
+    </ul>
+  </div>
+  <div class="shot"><div class="window"><img src="img/workspace-light.webp" width="2160" height="1350" loading="lazy" alt="The workspace in the light theme"></div></div>
+</section>
+
+<section class="row flip wrap" id="inspect">
+  <div class="copy">
+    <h2>See what the page really sends.</h2>
+    <p>Open DevTools, pick the Inspectman panel, and watch the traffic of the page you are debugging. Failed requests stand out. Anything can be replayed in the full app or turned into a mock with one click.</p>
+    <ul class="ticks">
+      <li>Headers, payload and response as a tree, pretty or raw, with a timing waterfall.</li>
+      <li>Record, clear, reload and preserve the log, like the Network panel you know.</li>
+      <li>Statistics for status codes, methods and latency, built from your history.</li>
+    </ul>
+  </div>
+  <div class="shot"><div class="window"><img src="img/inspector.webp" width="2160" height="1350" loading="lazy" alt="The request inspector with a failed payment request selected"></div></div>
+</section>
+
+<section class="night" id="git">
+  <div class="wrap">
+    <div class="night-head">
+      <h2>Share collections through the Git you already use.</h2>
+      <p>No Inspectman server and no new account. Pick GitHub, GitLab, Gitea or Forgejo, or Bitbucket, including servers you host yourself, and press Sync.</p>
+    </div>
+    <div class="git-grid">
+      <div class="window dark"><img src="img/git-sync.webp" width="1360" height="982" loading="lazy" alt="The Sync dialog showing one change to push, one to pull and one conflict to resolve"></div>
+      <div class="git-points">
+        <div>
+          <h3>One file per request</h3>
+          <p>Reviews and diffs show real changes, and two people editing different requests never collide.</p>
+        </div>
+        <div>
+          <h3>One button</h3>
+          <p>Your changes go up, your teammates’ changes come down. When you both touched the same request, you choose which one to keep.</p>
+        </div>
+        <div>
+          <h3>Secrets stay home</h3>
+          <p>Tokens, passwords and environment values are never committed, and a pull never overwrites yours.</p>
+        </div>
+        <div class="badges">
+          <h3>Status at a glance</h3>
+          <p>A badge next to each collection tells you if it is in sync, has changes to push, or has news on the remote.</p>
+          <img src="img/sync-row.webp" width="640" height="80" loading="lazy" alt="A collection row in the sidebar with an arrow up for unpushed changes and an arrow down for new commits on the remote">
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="docs wrap" id="docs">
+  <div class="docs-head">
+    <div class="copy">
+      <h2>Documentation that writes itself.</h2>
+      <p>Describe a request once, in Markdown. Inspectman turns the collection into a Swagger page, an OpenAPI 3 file as JSON or YAML, a Markdown file, or a single HTML page. Secrets are never printed.</p>
+      <ul class="ticks">
+        <li>Servers, paths, parameters and request bodies come from the requests you already built.</li>
+        <li>Responses come from your saved examples; auth becomes security schemes.</li>
+        <li>The dialog lists what was skipped before you download anything.</li>
+      </ul>
+    </div>
+    <div class="shot narrow"><div class="window"><img src="img/openapi-dialog.webp" width="1280" height="562" loading="lazy" alt="The Swagger and OpenAPI docs dialog with a choice of formats"></div></div>
+  </div>
+  <div class="window wide"><img src="img/swagger.webp" width="2560" height="1200" loading="lazy" alt="A generated Swagger UI page with an expanded operation and its description"></div>
+</section>
+
+<section class="row wrap" id="scripts">
+  <div class="copy">
+    <h2>Scripts that stay in their box.</h2>
+    <p>Write Postman-style <code>pm.*</code> scripts and tests. They run in an isolated JavaScript engine inside a worker, with no network, no DOM and a hard time limit, so an endless loop is stopped and your browser keeps working.</p>
+    <ul class="ticks">
+      <li>Pre-request and post-response scripts, <code>pm.test</code> and <code>pm.sendRequest</code>.</li>
+      <li>Prefer no code? Declarative tests and “save to variable” chain requests together.</li>
+      <li>Scripts in imported collections start switched off until you read them.</li>
+    </ul>
+  </div>
+  <div class="shot"><div class="window"><img src="img/scripts.webp" width="2160" height="1350" loading="lazy" alt="A post-response script and passing test results"></div></div>
+</section>
+
+<section class="gallery" aria-labelledby="gallery-title">
+  <div class="wrap gallery-head">
+    <h2 id="gallery-title">And the rest of the toolbox.</h2>
+    <div class="arrows">
+      <button type="button" class="arrow" data-dir="-1" aria-label="Previous screenshots">‹</button>
+      <button type="button" class="arrow" data-dir="1" aria-label="Next screenshots">›</button>
+    </div>
+  </div>
+  <div class="strip" tabindex="0" role="region" aria-label="Screenshots, scrollable">
+    <figure><div class="window"><img src="img/websocket.webp" width="2160" height="1350" loading="lazy" alt="WebSocket client with sent and received messages"></div><figcaption><b>WebSocket</b>Send with variables and read every message.</figcaption></figure>
+    <figure><div class="window"><img src="img/sse.webp" width="2160" height="1350" loading="lazy" alt="Server-Sent Events stream"></div><figcaption><b>Server-Sent Events</b>A live stream with named events, headers and auth.</figcaption></figure>
+    <figure><div class="window"><img src="img/oauth.webp" width="2160" height="1350" loading="lazy" alt="OAuth 2.0 configuration with an access token"></div><figcaption><b>OAuth 2.0</b>Get a token once; it refreshes when you send.</figcaption></figure>
+    <figure><div class="window"><img src="img/mocks.webp" width="2160" height="1350" loading="lazy" alt="A mock rule created from a captured request"></div><figcaption><b>Mocks</b>Start from a real request: method, URL, status and body.</figcaption></figure>
+    <figure><div class="window"><img src="img/runner.webp" width="2160" height="1350" loading="lazy" alt="Collection runner results"></div><figcaption><b>Collection runner</b>Run a whole collection or one folder, with data files.</figcaption></figure>
+    <figure><div class="window"><img src="img/code.webp" width="2160" height="1350" loading="lazy" alt="Generated Python code for a request"></div><figcaption><b>Code snippets</b>cURL, fetch, axios, Python, Go, PHP, Swift and Kotlin.</figcaption></figure>
+    <figure><div class="window"><img src="img/assistant.webp" width="2160" height="1350" loading="lazy" alt="AI assistant with quick actions"></div><figcaption><b>AI assistant</b>Bring your own key. What leaves your browser is masked and previewable.</figcaption></figure>
+    <figure><div class="window"><img src="img/palette.webp" width="2160" height="1350" loading="lazy" alt="Command palette"></div><figcaption><b>Command palette</b>Jump to any request, environment or action with Ctrl or ⌘ K.</figcaption></figure>
+    <figure><div class="window"><img src="img/statistics.webp" width="2160" height="1350" loading="lazy" alt="Statistics dashboard"></div><figcaption><b>Statistics</b>Status, method and latency breakdowns from your history.</figcaption></figure>
+    <figure><div class="window"><img src="img/backup.webp" width="2160" height="1350" loading="lazy" alt="Data and backup settings"></div><figcaption><b>Backup and restore</b>Export your whole workspace. Credentials are opt-in.</figcaption></figure>
+  </div>
+</section>
+
+<section class="privacy wrap" id="privacy">
+  <h2>Your requests are nobody’s business but yours.</h2>
+  <div class="privacy-copy">
+    <p>There is no Inspectman server. Collections, environments and history live in your browser. The only network calls the app makes are the ones you ask for: your requests, the AI provider you configured, and the Git host you sync with.</p>
+    <p>The extension asks for broad host access because an API client has to reach any host. The README explains every permission, and the code is there to read.</p>
+  </div>
+</section>
+
+<section class="install wrap" id="install">
+  <div class="install-head">
+    <h2>Install in two minutes.</h2>
+    <p>A Chrome Web Store listing is planned. Until then, load the extension yourself.</p>
+  </div>
+  <div class="install-grid">
+    <ol class="steps">
+      <li><strong>Download</strong> <code>inspectman-extension</code> from the <a href="https://github.com/balitax/inspectman/releases/latest">latest release</a> and unzip it.</li>
+      <li>Open <code>chrome://extensions</code>, switch on <strong>Developer mode</strong> and choose <strong>Load unpacked</strong>.</li>
+      <li>Press <kbd>F12</kbd> and open the <strong>Inspectman</strong> panel, or click the toolbar icon for the full app.</li>
+    </ol>
+    <div class="web">
+      <h3>Prefer the web app?</h3>
+      <p>Requests are subject to browser CORS rules, and there is no page capture, but everything else works.</p>
+      <div class="code">
+        <pre><code>git clone https://github.com/balitax/inspectman.git
+cd inspectman
+npm install
+npm run dev</code></pre>
+        <button type="button" class="copy-btn" data-copy="git clone https://github.com/balitax/inspectman.git&#10;cd inspectman&#10;npm install&#10;npm run dev">Copy</button>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="foot-brand">
+      <a class="brand" href="#top"><img src="img/logo.png" width="28" height="28" alt=""><span>Inspectman</span></a>
+      <p>Your API traffic. Under control.</p>
+    </div>
+    <ul class="foot-links">
+      <li><a href="https://github.com/balitax/inspectman">Source code</a></li>
+      <li><a href="https://github.com/balitax/inspectman/releases">Releases</a></li>
+      <li><a href="https://github.com/balitax/inspectman/issues">Report an issue</a></li>
+      <li><a href="https://github.com/balitax/inspectman/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="https://github.com/balitax/Inspectly">Inspectly for iOS</a></li>
+    </ul>
+  </div>
+  <div class="wrap legal">
+    <p>Inspectman is an independent project and is not affiliated with, endorsed by, or sponsored by Postman, Inc. “Postman” is a trademark of its respective owner and is used only to describe file-format compatibility.</p>
+  </div>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>

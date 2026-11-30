@@ -406,6 +406,8 @@ npx vite build && npm run test:e2e   # real-browser tests (needs Chrome/Chromium
 
 **End-to-end tests** (`e2e/`) drive the production build in a real Chrome/Chromium with Puppeteer: sending a request, undefined-variable messaging, persistence across reload, the script sandbox stopping an infinite loop, docs/OpenAPI export with downloads, and the full Git sync flow (upload, local-change and remote-change badges, pull) against an in-memory GitLab. They run in CI as a separate job. They do not load the extension itself (service worker and DevTools panel are not covered).
 
+**Landing page** (`site/`): a static page (plain HTML, CSS and a few lines of JS, with fonts and WebP screenshots bundled) that needs no build step. Open `site/index.html` through any static server to preview it. `.github/workflows/pages.yml` publishes it to GitHub Pages when run manually, once Pages is enabled with the *GitHub Actions* source. The e2e suite checks that it renders without errors, that every image loads and that every in-page link has a target.
+
 **`npm run check:dist`** verifies the built extension: no files starting with `_` (Chrome refuses to load them), the CSP needed for the script sandbox, an unchanged permission set, only local resources in the HTML entry points, and that the script worker and library chunks were emitted.
 
 **CI** (`.github/workflows/ci.yml`) runs typecheck, tests, build and `check:dist` on Node 20.19 and 22, the browser end-to-end tests, and uploads the packaged extension as an artifact. **Releases:** push a tag such as `v0.2.0` and `.github/workflows/release.yml` builds the extension and attaches the zip to a GitHub release.

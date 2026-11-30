@@ -9,6 +9,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Git hosts: a rejected push (protected branch, permissions) was reported as “branch changed”; the server's reason is now shown.
 
 ### Added
+- Landing page (`site/`) with a manual GitHub Pages workflow.
 - Browser end-to-end tests (Puppeteer) running in CI against the production build.
 - Descriptions (Markdown) for requests, folders and collections, shown in generated docs and OpenAPI, and kept in Postman import/export and Git sync.
 - Sync status badges in the sidebar (unpushed local changes / new commits on the remote).
