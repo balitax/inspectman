@@ -53,7 +53,7 @@ export function gitlabProvider(c: ProviderConfig, path: string): GitProvider {
         ...Object.entries(ch.put).map(async ([file_path, content]) => ({ action: (await known(file_path)) ? 'update' : 'create', file_path, content })),
         ...ch.remove.map(async (file_path) => ({ action: 'delete', file_path })),
       ])
-      const send = async (actions: unknown[]) => (await http<{ id: string }>(o, `${proj}/repository/commits`, { method: 'POST', headers: headers(true), body: JSON.stringify({ branch: c.branch, commit_message: ch.message, start_sha: head.sha, actions }) })).id
+      const send = async (actions: unknown[]) => (await http<{ id: string }>(o, `${proj}/repository/commits`, { method: 'POST', headers: headers(true), body: JSON.stringify({ branch: c.branch, commit_message: ch.message, actions }) })).id
       try {
         return await send(await build((f) => ch.existing[f] !== undefined))
       } catch (e) {

@@ -80,6 +80,8 @@ export function installFake(kind: ProviderKind, initial: Files = {}, opts: { bas
       if (p.startsWith(`${base}/repository/files/`)) { const f = cur()[p.split('/files/')[1]]; return f === undefined ? nf() : res({}) }
       if (p === `${base}/repository/commits` && method === 'POST') {
         { const rj = rejected(); if (rj) return rj }
+        // Real GitLab: start_sha/start_branch means "create the branch", which fails when it exists.
+        if (body.start_sha || body.start_branch) return res({ message: "A branch called 'main' already exists. Switch to that branch in order to make changes" }, 400)
         const r = apply((f) => { for (const a of body.actions) {
           if (a.action === 'create') { if (f[a.file_path] !== undefined) return `A file with this name already exists: ${a.file_path}`; f[a.file_path] = a.content }
           else if (a.action === 'update') { if (f[a.file_path] === undefined) return `A file with this name doesn't exist: ${a.file_path}`; f[a.file_path] = a.content }
