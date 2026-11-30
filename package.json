@@ -6,11 +6,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/balitax/inspectly-app.git"
+    "url": "git+https://github.com/balitax/inspectman.git"
   },
-  "homepage": "https://github.com/balitax/inspectly-app#readme",
+  "homepage": "https://github.com/balitax/inspectman#readme",
   "bugs": {
-    "url": "https://github.com/balitax/inspectly-app/issues"
+    "url": "https://github.com/balitax/inspectman/issues"
   },
   "keywords": [
     "api-client",

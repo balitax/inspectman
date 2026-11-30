@@ -5,7 +5,7 @@ Inspectman handles API credentials, runs user-supplied scripts, and (as an exten
 ## Reporting a vulnerability
 
 Please **do not** open a public issue. Use GitHub's private reporting instead:
-**Security → Report a vulnerability** on the repository (<https://github.com/balitax/inspectly-app/security/advisories/new>).
+**Security → Report a vulnerability** on the repository (<https://github.com/balitax/inspectman/security/advisories/new>).
 
 Include what you found, steps to reproduce, the affected version or commit, and the impact you expect. You'll get an acknowledgement, and we'll keep you updated until it's fixed.
 

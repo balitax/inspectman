@@ -5,7 +5,7 @@ import { Tag } from '@/components/ui/Badges'
 import { Button } from '@/components/ui/Button'
 import { Segmented, Select, Switch } from '@/components/ui/Controls'
 import { cookiesAvailable } from '@/lib/cookies'
-import { APP_VERSION, DOCS_URL, GITHUB_URL, TAGLINE } from '@/lib/constants'
+import { APP_VERSION, DOCS_URL, GITHUB_URL, IOS_APP_URL, ISSUES_URL, RELEASES_URL, TAGLINE } from '@/lib/constants'
 import { useSettingsStore } from '@/stores/settings-store'
 import { toast } from '@/stores/toast-store'
 import type { LandingPage, Settings } from '@/types/settings'
@@ -88,6 +88,9 @@ export function SettingsPage() {
           <div className="flex flex-wrap gap-2 px-4 py-3">
             <a href={GITHUB_URL} target="_blank" rel="noreferrer"><Button size="sm"><ExternalLink className="h-3.5 w-3.5" />GitHub repository</Button></a>
             <a href={DOCS_URL} target="_blank" rel="noreferrer"><Button size="sm"><ExternalLink className="h-3.5 w-3.5" />Documentation</Button></a>
+            <a href={RELEASES_URL} target="_blank" rel="noreferrer"><Button size="sm"><ExternalLink className="h-3.5 w-3.5" />Releases</Button></a>
+            <a href={ISSUES_URL} target="_blank" rel="noreferrer"><Button size="sm"><ExternalLink className="h-3.5 w-3.5" />Report an issue</Button></a>
+            <a href={IOS_APP_URL} target="_blank" rel="noreferrer"><Button size="sm"><ExternalLink className="h-3.5 w-3.5" />Inspectly iOS</Button></a>
             <Button size="sm" variant="ghost" className="ml-auto" onClick={() => { s.reset(); toast.success('Settings reset to defaults') }}><RotateCcw className="h-3.5 w-3.5" />Reset settings</Button>
           </div>
         </Section>

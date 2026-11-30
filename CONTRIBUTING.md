@@ -5,8 +5,8 @@ Thanks for helping! Bug reports, ideas and pull requests are all welcome.
 ## Getting set up
 
 ```bash
-git clone https://github.com/balitax/inspectly-app.git
-cd inspectly-app
+git clone https://github.com/balitax/inspectman.git
+cd inspectman
 npm install          # Node.js 20.19+ or 22.12+
 npm run dev          # web app on http://localhost:5173
 ```

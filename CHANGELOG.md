@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.1.0] - 2026-11-30
+
+First public release.
+
+### Added
+- Postman-style workspace: collections with folders, environments, tabs, history, cookies, request/response viewers.
+- Request builder with auth (Bearer, Basic, API key, Digest, AWS SigV4, OAuth 2.0 incl. auth-code + PKCE), assertions, and variable extraction.
+- Sandboxed `pm.*` scripting (QuickJS in a Web Worker) with pre-request and test scripts, `pm.sendRequest`, lodash, CryptoJS and moment.
+- Collection runner, console, mock server, WebSocket and Server-Sent Events clients.
+- Import/export: Postman collections, OpenAPI, cURL; copy as cURL and code snippets; docs generation; backup/restore.
+- Chrome MV3 extension: full-app tab plus DevTools "Inspectman" panel for live traffic capture.
+- BYOK AI assistant with 8 providers, command palette, light/dark themes.
+
+### Known limitations
+- Requests from the plain web app are subject to browser CORS; use the extension to bypass it.
+- Script execution is time-limited; runaway scripts are terminated by a watchdog.

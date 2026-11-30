@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/balitax/inspectly-app/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/balitax/inspectly-app/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/balitax/inspectman/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/balitax/inspectman/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green" /></a>
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white" />
   <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white" />
@@ -124,8 +124,8 @@
 **Requirements:** Node.js 20.19+ (or 22.12+) and npm. Chrome 114+ for the extension.
 
 ```bash
-git clone https://github.com/balitax/inspectly-app.git
-cd inspectly-app
+git clone https://github.com/balitax/inspectman.git
+cd inspectman
 npm install
 ```
 
