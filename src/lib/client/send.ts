@@ -1,3 +1,4 @@
+import { isExtension } from '@/lib/env'
 import { statusTextFor } from '@/data/mock-requests'
 import { ruleMatches } from '@/lib/match'
 import { uid } from '@/lib/utils'
@@ -25,6 +26,27 @@ function resourceTiming(url: string, t0: number, duration: number): { timing: Re
   }
 }
 
+// Headers a page-level fetch() may not set. Extensions can still send them via declarativeNetRequest.
+const RESTRICTED = new Set(['cookie', 'user-agent', 'origin', 'referer'])
+let ruleSeq = 1000
+
+/** Temporarily installs a session rule that sets restricted headers on requests this extension makes to `url`. Returns a cleanup fn. */
+async function applyRestrictedHeaders(url: string, headers: Header[]): Promise<() => Promise<void>> {
+  const special = headers.filter((h) => RESTRICTED.has(h.name.toLowerCase()))
+  if (!isExtension || !special.length || !chrome.declarativeNetRequest?.updateSessionRules) return async () => {}
+  const id = ++ruleSeq
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({
+      addRules: [{
+        id, priority: 1,
+        action: { type: 'modifyHeaders', requestHeaders: special.map((h) => ({ header: h.name, operation: 'set', value: h.value })) },
+        condition: { urlFilter: `|${url}|`, resourceTypes: ['xmlhttprequest'], initiatorDomains: [chrome.runtime.id] },
+      }],
+    } as unknown as chrome.declarativeNetRequest.UpdateRuleOptions)
+  } catch { return async () => {} }
+  return async () => { try { await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [id] }) } catch { /* ignore */ } }
+}
+
 /** Performs a real fetch() — or, when an enabled mock rule matches, returns the mock locally without touching the network. */
 export async function executeRequest(req: Resolved, rules: MockRule[], signal?: AbortSignal): Promise<HttpRequest> {
   let u: URL
@@ -48,13 +70,18 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   const headers = new Headers()
   for (const h of req.headers) { try { headers.append(h.name, h.value) } catch { /* invalid header name/value: skip */ } }
 
+  const cleanup = await applyRestrictedHeaders(u.href, req.headers)
   const t0 = performance.now()
   let res: Response
   try {
     res = await fetch(u.href, { method: req.method, headers, body: req.body, signal, cache: 'no-store', credentials: 'omit' })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
-    throw new SendError(`Could not get a response from ${u.host}. The server may be unreachable, or the browser blocked the request (CORS / mixed content).`)
+    throw new SendError(isExtension
+      ? `Could not get a response from ${u.host}. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.`
+      : `Could not get a response from ${u.host}. The server may be unreachable, or the browser blocked the request (CORS / mixed content).`)
+  } finally {
+    await cleanup()
   }
   const buf = await res.arrayBuffer()
   const duration = Math.max(1, Math.round(performance.now() - t0))

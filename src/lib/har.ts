@@ -72,7 +72,7 @@ export function fromHar(har: unknown): HttpRequest[] {
       protocol: e.request.httpVersion || 'h2',
       remoteAddress: e.serverIPAddress ? `${e.serverIPAddress}:443` : '—',
       startedAt: new Date(e.startedDateTime).getTime(),
-      duration: Math.round(e.time),
+      duration: Math.max(0, Math.round(e.time)),
       size: Math.max(0, e.response.content?.size ?? e.response.bodySize ?? 0),
       timing: { dns: pos(t.dns), connect: pos(t.connect), ssl: pos(t.ssl), send: pos(t.send), wait: pos(t.wait), receive: pos(t.receive) },
       requestHeaders: e.request.headers ?? [],

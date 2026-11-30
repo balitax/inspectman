@@ -3,7 +3,8 @@ import { persist } from 'zustand/middleware'
 import { defaultCollections, defaultEnvironments } from '@/data/default-workspace'
 import { buildResolved, newDraft } from '@/lib/client/build'
 import { executeRequest, SendError } from '@/lib/client/send'
-import { unresolvedVars } from '@/lib/client/vars'
+import { explainUrlVariables, unresolvedVars } from '@/lib/client/vars'
+import { isInFolder } from '@/lib/client/folders'
 import { uid } from '@/lib/utils'
 import type { RequestDraft, Collection, Environment, ResponseState, Tab } from '@/types/workspace'
 import { useMockStore } from './mock-store'
@@ -31,9 +32,13 @@ interface WorkspaceState {
   // collections
   saveTab: (id: string, collectionId: string, name?: string) => void
   createCollection: (name: string) => Collection
+  addCollection: (c: Collection) => void
+  addEnvironmentFull: (e: Environment) => void
   renameCollection: (id: string, name: string) => void
   deleteCollection: (id: string) => void
-  addRequestTo: (collectionId: string) => void
+  addRequestTo: (collectionId: string, folder?: string[]) => void
+  deleteFolder: (collectionId: string, path: string[]) => void
+  restoreRequests: (collectionId: string, rs: RequestDraft[]) => void
   deleteRequest: (collectionId: string, requestId: string) => void
   restoreCollection: (c: Collection) => void
   restoreRequest: (collectionId: string, r: RequestDraft) => void
@@ -110,6 +115,8 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         set((s) => ({ collections: [...s.collections, c] }))
         return c
       },
+      addCollection: (c) => set((s) => ({ collections: [...s.collections, c] })),
+      addEnvironmentFull: (e) => set((s) => ({ environments: [...s.environments, e], activeEnvId: s.activeEnvId ?? e.id })),
       renameCollection: (id, name) => set((s) => ({ collections: s.collections.map((c) => (c.id === id ? { ...c, name } : c)) })),
       deleteCollection: (id) => {
         const col = get().collections.find((c) => c.id === id)
@@ -121,11 +128,26 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         toast.info(`Deleted collection “${col.name}”`, { label: 'Undo', onClick: () => get().restoreCollection(col) })
       },
       restoreCollection: (c) => set((s) => ({ collections: [...s.collections, c] })),
-      addRequestTo: (collectionId) => {
-        const d = newDraft({ name: 'New request' })
+      addRequestTo: (collectionId, folder) => {
+        const d = newDraft({ name: 'New request', folder })
         set((s) => ({ collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: [...c.requests, d] } : c)) }))
         get().openDraft(d, collectionId)
       },
+      deleteFolder: (collectionId, path) => {
+        const col = get().collections.find((c) => c.id === collectionId)
+        const removed = col?.requests.filter((r) => isInFolder(r, path)) ?? []
+        if (!removed.length) return
+        const ids = new Set(removed.map((r) => r.id))
+        set((s) => ({
+          collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: c.requests.filter((r) => !ids.has(r.id)) } : c)),
+          tabs: s.tabs.map((t) => (ids.has(t.draft.id) ? { ...t, collectionId: undefined, dirty: true } : t)),
+        }))
+        toast.info(`Deleted folder “${path[path.length - 1]}” (${removed.length} request${removed.length === 1 ? '' : 's'})`, { label: 'Undo', onClick: () => get().restoreRequests(collectionId, removed) })
+      },
+      restoreRequests: (collectionId, rs) => set((s) => ({
+        collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: [...c.requests, ...rs] } : c)),
+        tabs: s.tabs.map((t) => (rs.some((r) => r.id === t.draft.id) ? { ...t, collectionId } : t)),
+      })),
       deleteRequest: (collectionId, requestId) => {
         const r = get().collections.find((c) => c.id === collectionId)?.requests.find((x) => x.id === requestId)
         if (!r) return
@@ -159,6 +181,12 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!d.url.trim()) { toast.error('Enter a URL first'); return }
         const vars = activeVars(get())
         const texts = [d.url, d.body, ...d.headers.filter((h) => h.enabled).map((h) => h.key + h.value), d.auth.token, d.auth.keyValue, d.auth.username, d.auth.password]
+        const envName = get().environments.find((e) => e.id === get().activeEnvId)?.name
+        const urlProblem = explainUrlVariables(d.url, vars, envName)
+        if (urlProblem) {
+          set((s) => ({ responses: { ...s.responses, [tabId]: { sending: false, error: urlProblem, errorKind: 'variables' } } }))
+          return
+        }
         const missing = unresolvedVars(texts.join('\n'), vars)
         if (missing.length) toast.info(`Unresolved variable${missing.length > 1 ? 's' : ''}: ${missing.map((m) => `{{${m}}}`).join(', ')} — select an environment that defines ${missing.length > 1 ? 'them' : 'it'}`)
 

@@ -24,12 +24,13 @@ export const formatNumber = (n: number) => n.toLocaleString('en-US')
 export const formatPercent = (ratio: number) => `${(ratio * 100).toFixed(ratio > 0 && ratio < 0.1 ? 1 : 0)}%`
 
 export function statusClassOf(status: number): StatusClass {
+  if (status < 100) return '5xx' // 0 = network failure / blocked
   if (status >= 500) return '5xx'
   if (status >= 400) return '4xx'
   if (status >= 300) return '3xx'
   return '2xx'
 }
-export const isFailed = (status: number) => status >= 400
+export const isFailed = (status: number) => status >= 400 || status < 100
 
 export const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 

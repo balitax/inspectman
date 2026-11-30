@@ -25,6 +25,8 @@ export interface RequestDraft {
   body: string
   form: KV[]
   auth: Auth
+  /** Folder path inside the collection, e.g. ["Users", "Admin"] */
+  folder?: string[]
 }
 
 export interface Collection { id: string; name: string; requests: RequestDraft[] }
@@ -42,4 +44,6 @@ export interface ResponseState {
   /** The completed exchange, in the same normalized shape the inspector uses */
   request?: HttpRequest
   error?: string
+  /** Set when the error is about variables, so the UI can offer to open the environment editor */
+  errorKind?: 'variables'
 }

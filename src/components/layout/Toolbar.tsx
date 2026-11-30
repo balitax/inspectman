@@ -1,8 +1,9 @@
 import { useRef } from 'react'
-import { Download, FileJson, FileUp, Moon, Search, Settings, Sun, Trash2 } from 'lucide-react'
+import { Download, FileJson, FileUp, Globe, Moon, Search, Settings, Sun, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Menu } from '@/components/ui/Menu'
 import { EnvironmentSelect } from '@/features/workspace/EnvironmentSelect'
+import { useInspectedHost } from '@/hooks/use-inspected-host'
 import { useResolvedTheme } from '@/hooks/use-theme'
 import { useCapturedRequests, useVisibleRequests } from '@/hooks/use-requests'
 import { exportHar, exportJson } from '@/lib/export'
@@ -22,6 +23,7 @@ export function Toolbar() {
   const theme = useResolvedTheme()
   const setSetting = useSettingsStore((s) => s.set)
   const fileInput = useRef<HTMLInputElement>(null)
+  const inspectedHost = useInspectedHost()
 
   const focusSearch = () => {
     go('requests')
@@ -53,6 +55,11 @@ export function Toolbar() {
         <Logo />
         <span className="text-[13px] font-semibold tracking-tight">Inspectly</span>
       </div>
+      {inspectedHost && (
+        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted" title={`Capturing traffic from ${inspectedHost}`}>
+          <Globe className="h-3.5 w-3.5 shrink-0" /><span className="mono truncate text-fg">{inspectedHost}</span><span className="rec-dot h-1.5 w-1.5 shrink-0 rounded-full bg-danger" aria-label="Capturing" />
+        </div>
+      )}
       <div className="ml-auto flex items-center gap-0.5">
         <EnvironmentSelect />
         <div className="mx-1 hidden h-4 w-px bg-border sm:block" />

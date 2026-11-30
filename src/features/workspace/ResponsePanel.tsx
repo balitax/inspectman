@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/Button'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { EmptyState } from '@/components/ui/States'
 import { Tabs, type TabDef } from '@/components/ui/Tabs'
+import { toCurl } from '@/lib/curl'
 import { formatBytes, formatDuration } from '@/lib/formatting'
 import { useAiStore } from '@/stores/ai-store'
+import { isExtension } from '@/lib/env'
 import { useRequestStore } from '@/stores/request-store'
 import { useUiStore } from '@/stores/ui-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
@@ -22,6 +24,7 @@ export function ResponsePanel({ tabId, state }: { tabId: string; state?: Respons
   const cancel = useWorkspaceStore((s) => s.cancel)
   const select = useRequestStore((s) => s.select)
   const go = useUiStore((s) => s.go)
+  const setEnvDialog = useUiStore((s) => s.setEnvDialog)
   const setContextKind = useAiStore((s) => s.setContextKind)
 
   if (state?.sending)
@@ -38,7 +41,8 @@ export function ResponsePanel({ tabId, state }: { tabId: string; state?: Respons
         <div className="max-w-2xl rounded-xl border border-danger/30 bg-danger/10 p-4">
           <p className="flex items-center gap-2 text-sm font-medium text-danger"><AlertTriangle className="h-4 w-4" />Request failed</p>
           <p className="mt-1.5 text-sm">{state.error}</p>
-          {state.error.includes('CORS') && (
+          {state.errorKind === 'variables' && <Button size="sm" className="mt-3" onClick={() => setEnvDialog(true)}>Open environments</Button>}
+          {state.error.includes('CORS') && !isExtension && (
             <p className="mt-2 text-xs text-muted">Web pages can only call servers that send CORS headers. The Inspectly Chrome extension (with host permissions) will not have this limit. Meanwhile, try a CORS-enabled API such as JSONPlaceholder or httpbin.org, or enable a <span className="mono">Mocks</span> rule.</p>
           )}
         </div>
@@ -60,6 +64,7 @@ export function ResponsePanel({ tabId, state }: { tabId: string; state?: Respons
           <span className="text-muted">Time <span className="mono text-fg">{formatDuration(r.duration)}</span></span>
           <span className="text-muted">Size <span className="mono text-fg">{formatBytes(r.size)}</span></span>
           <Button size="sm" variant="ghost" onClick={() => { select(r.id); setContextKind('request'); go('assistant') }} title="Ask the AI assistant about this response"><Sparkles className="h-3.5 w-3.5" />Ask AI</Button>
+          <CopyButton text={toCurl(r)} label="Copy as cURL (the request that was sent)" toast="cURL command copied" icon="curl" />
           {r.responseBody && <CopyButton text={r.responseBody} label="Copy response body" toast="Response copied" />}
         </div>
       </div>

@@ -33,7 +33,7 @@ const STATUS_STYLES = {
 export function StatusBadge({ status, text, className }: { status: number; text?: string; className?: string }) {
   return (
     <span className={cn('inline-flex h-[18px] items-center gap-1 rounded px-1.5 font-mono text-[11px] font-medium tabular-nums', STATUS_STYLES[statusClassOf(status)], className)}>
-      {status}
+      {status === 0 ? 'ERR' : status}
       {text && <span className="font-sans font-normal opacity-80">{text}</span>}
     </span>
   )

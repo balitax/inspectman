@@ -1,18 +1,19 @@
 import { useMemo, useState } from 'react'
 import { Braces, Loader2, Save, Send, X } from 'lucide-react'
-import { Button, IconButton } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { METHOD_TEXT } from '@/components/ui/Badges'
 import { Field, Input, Segmented, Select, Textarea } from '@/components/ui/Controls'
 import { Tabs, type TabDef } from '@/components/ui/Tabs'
 import { useCopy } from '@/hooks/use-copy'
 import { useActiveVars } from '@/hooks/use-vars'
 import { buildResolved, paramsFromUrl, withParams } from '@/lib/client/build'
+import { draftToCurl } from '@/lib/client/curl'
 import { unresolvedVars } from '@/lib/client/vars'
-import { toCurl } from '@/lib/curl'
 import { tryParseJson } from '@/lib/formatting'
 import { cn } from '@/lib/utils'
+import { toast } from '@/stores/toast-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
-import type { HttpMethod, HttpRequest } from '@/types/request'
+import type { HttpMethod } from '@/types/request'
 import type { AuthType, BodyType, Tab } from '@/types/workspace'
 import { KeyValueEditor } from './KeyValueEditor'
 
@@ -43,11 +44,9 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
   ]
 
   const copyCurl = () => {
-    try {
-      const r = buildResolved(d, vars)
-      const fake = { ...r, requestHeaders: r.headers, requestBody: r.body } as unknown as HttpRequest
-      void copy(toCurl(fake), 'cURL command copied')
-    } catch { void copy('', '') }
+    const curl = draftToCurl(d, vars)
+    if (!curl) return toast.error('Enter a URL first')
+    void copy(curl, missing.length ? 'cURL copied — some {{variables}} are unresolved' : 'cURL command copied')
   }
 
   const bodyJsonError = d.bodyType === 'json' && d.body.trim() && !d.body.includes('{{') && !tryParseJson(d.body).ok
@@ -57,7 +56,7 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
       <form className="flex flex-wrap items-center gap-2 p-3" onSubmit={(e) => { e.preventDefault(); onSend() }}>
         <Input aria-label="Request name" value={d.name} onChange={(e) => patch({ name: e.target.value })} placeholder="Untitled request" className="h-7 max-w-[260px] border-transparent bg-transparent px-1 text-sm font-medium hover:border-border" />
         <div className="ml-auto flex items-center gap-1">
-          <IconButton label="Copy as cURL" onClick={copyCurl}><Braces className="h-3.5 w-3.5" /></IconButton>
+          <Button size="sm" variant="ghost" onClick={copyCurl} title="Copy this request as a cURL command (variables resolved)"><Braces className="h-3.5 w-3.5" />Copy cURL</Button>
           <Button size="sm" onClick={onSave}><Save className="h-3.5 w-3.5" />Save</Button>
         </div>
         <div className="flex w-full min-w-0 items-stretch gap-0">

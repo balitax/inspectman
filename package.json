@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "dev:ext": "vite build --watch",
+    "zip": "npm run build && cd dist && zip -qr ../inspectly-extension.zip ."
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -20,6 +22,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@types/chrome": "^0.3.9",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

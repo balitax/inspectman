@@ -1,12 +1,13 @@
 import { PanelLeft, Plus, X } from 'lucide-react'
 import { METHOD_TEXT } from '@/components/ui/Badges'
 import { IconButton } from '@/components/ui/Button'
+import { titleOf } from '@/lib/client/folders'
 import { cn } from '@/lib/utils'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { Tab } from '@/types/workspace'
 
 export const tabTitle = (t: Tab) => {
-  if (t.draft.name) return t.draft.name
+  if (t.draft.name) return titleOf(t.draft)
   try { return new URL(t.draft.url.replace(/\{\{[^}]+\}\}/g, 'x')).pathname || 'Untitled request' } catch { return t.draft.url || 'Untitled request' }
 }
 

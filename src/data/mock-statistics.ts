@@ -75,7 +75,7 @@ export function computeStatistics(requests: HttpRequest[], fixedBucketMs?: numbe
 
   return {
     total,
-    successful: requests.filter((r) => r.status < 300).length,
+    successful: requests.filter((r) => r.status >= 100 && r.status < 300).length,
     redirects: requests.filter((r) => r.status >= 300 && r.status < 400).length,
     failed: requests.filter((r) => isFailed(r.status)).length,
     avgDuration: total ? sum(durations) / total : 0,

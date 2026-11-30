@@ -8,12 +8,24 @@ A developer-first API client and HTTP inspector (Postman-style), running entirel
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm run build      # typecheck + production build
-npm run typecheck
+npm run dev        # web app on http://localhost:5173 (CORS applies)
+npm run build      # typecheck + production build into dist/ (this is also the Chrome extension)
+npm run dev:ext    # rebuild dist/ on every change while developing the extension
+npm run zip        # build and create inspectly-extension.zip (for the Chrome Web Store)
 ```
 
-Stack: React 19, TypeScript (strict), Vite, Tailwind CSS 3, Zustand, Recharts, Lucide. Fonts (Inter, JetBrains Mono) are bundled via Fontsource, so it works offline / in an extension.
+## Install as a Chrome extension
+
+1. `npm run build`
+2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and choose the `dist/` folder.
+3. Two ways to use it:
+   - **Click the Inspectly toolbar icon** → opens the full app (Workspace, History, Statistics, Mocks, Assistant) in a tab.
+   - **Open DevTools (F12) on any page → "Inspectly" panel** → captures that page's real Fetch/XHR traffic live into History, where you can inspect it, ask the AI about it, replay it in the Workspace or mock it.
+4. After changing code, rebuild and press the reload icon on the extension card.
+
+### Why the extension has no CORS limit
+
+The manifest requests `host_permissions: <all_urls>`, so requests sent from the Workspace are not blocked by CORS. With the `declarativeNetRequest` permission it can also set headers browsers normally forbid (`Cookie`, `Origin`, `Referer`, `User-Agent`). The same permission lets the AI Assistant reach any provider or a local Ollama server. If you publish it, justify `<all_urls>` in the store listing (an API client needs it).
 
 ## Features
 
@@ -25,9 +37,12 @@ Stack: React 19, TypeScript (strict), Vite, Tailwind CSS 3, Zustand, Recharts, L
 - **Assistant (BYOK)**: bring your own key for Anthropic, OpenAI, Gemini, OpenRouter, Groq, Cerebras, Mistral (several with free tiers) or any OpenAI-compatible server (Ollama, LM Studio). Explain / diagnose / generate mock / TypeScript types / security review / traffic analysis. Context is always masked and viewable under "Data sent".
 - **Settings**: theme, landing page, compact mode, capture + privacy options, AI provider. Persisted in `localStorage`.
 
-### Limits of a web page (vs. Postman desktop)
+### Web vs extension
 
-Requests are sent from the browser, so **CORS applies**: servers must allow your origin, and headers such as `Cookie`, `Host` and `User-Agent` can't be set. The starter collection uses CORS-enabled APIs (JSONPlaceholder, httpbin.org). The planned Chrome extension (host permissions) removes the CORS limit.
+| | Web app | Chrome extension |
+|---|---|---|
+| Send requests | Subject to CORS; forbidden headers dropped | No CORS limit; `Cookie`/`Origin`/`Referer`/`User-Agent` can be set |
+| Capture page traffic | No (history = what you send, HAR import, demo data) | Yes, in the DevTools panel |
 
 ## Architecture
 
@@ -42,15 +57,15 @@ src/
   types/      request, mock, settings
 ```
 
-### Going to a real Chrome extension
+### Chrome integration points
 
-The UI only consumes the normalized `HttpRequest` model (`types/request.ts`). To wire up Chrome:
+- `src/adapters/chrome-source.ts` — `RequestSource` backed by `chrome.devtools.network` (initial HAR + `onRequestFinished`), converted via `lib/har.ts#fromHar`. Wired up in `App.tsx` only when `isDevtools` (`lib/env.ts`).
+- `src/extension/background.ts` — MV3 service worker; opens/focuses the app tab on icon click.
+- `src/extension/devtools.ts` + `devtools.html` — registers the DevTools panel (`index.html?mode=devtools`).
+- `lib/client/send.ts` — real `fetch`, plus `declarativeNetRequest` session rules for restricted headers.
+- `lib/sync.ts` — the tab and the DevTools panel are separate JS contexts; settings, mocks and AI config re-sync through `localStorage` events. Request history is in memory per context.
 
-1. Implement `RequestSource` (`adapters/request-source.ts`) using `chrome.devtools.network` (`getHAR`, `onRequestFinished`) and convert entries with `fromHar` in `lib/har.ts`.
-2. Pass it to `useRequestStore.getState().load(source)`.
-3. Sending lives in `lib/client/send.ts`; in an extension, run it from the service worker with host permissions to lift the CORS limit.
-
-No UI component imports Chrome APIs.
+No UI component imports Chrome APIs directly.
 
 ## Notes
 
