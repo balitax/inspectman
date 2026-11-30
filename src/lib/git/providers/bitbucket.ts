@@ -53,7 +53,8 @@ export function bitbucketProvider(c: ProviderConfig, workspace: string, repo: st
       try {
         await http(o, `${r}/src`, { method: 'POST', headers, body: form, as: 'none' })
       } catch (e) {
-        if (e instanceof GitProviderError && e.status === 409) throw new ConflictError(BRANCH_MOVED, 409)
+        if (e instanceof GitProviderError && e.status === 409 && (await tip().catch(() => head.sha)) !== head.sha) throw new ConflictError(BRANCH_MOVED, 409)
+        if (e instanceof GitProviderError && /restrict|protect|not allowed|permission/i.test(e.message)) throw new GitProviderError(`${e.message}. The branch may have restrictions — push to another branch or adjust the branch permissions.`, e.status)
         throw e
       }
       return tip()

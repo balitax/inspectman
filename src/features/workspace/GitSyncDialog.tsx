@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Switch } from '@/components/ui/Controls'
+import { slug as slugOf } from '@/lib/git/format'
 import { Dialog } from '@/components/ui/Dialog'
-import { createProvider, PROVIDERS, providerInfo, type GitProvider, type ProviderKind } from '@/lib/git/providers'
+import { ConflictError, createProvider, PROVIDERS, providerInfo, type GitProvider, type ProviderKind } from '@/lib/git/providers'
 import { isEmptyDiff, preview, pull, push, type Preview, type SyncConfig } from '@/lib/git/sync'
 import { useGitStore } from '@/stores/git-store'
 import { toast } from '@/stores/toast-store'
@@ -59,7 +60,12 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
 
   const doPush = () => run('push', async () => {
     if (!pv) return
-    const r = await push(target(), pv, message.trim() || `Update ${col.name}`)
+    let r: Awaited<ReturnType<typeof push>>
+    try { r = await push(target(), pv, message.trim() || `Update ${col.name}`) }
+    catch (e) {
+      if (e instanceof ConflictError) { try { setPv(await preview(target(), current(), envs(), cfg)) } catch { /* keep the error below */ } }
+      throw e
+    }
     g.markSynced(id, r.sha)
     toast.success(`Pushed ${r.changed} file${r.changed === 1 ? '' : 's'} to ${info.label} ${g.repo}@${g.branch}`)
     setMessage('')
@@ -109,6 +115,7 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
             <Input aria-label="Commit message" value={message} onChange={(e) => setMessage(e.target.value)} placeholder={`Commit message (default: Update ${col.name})`} className="min-w-[14rem] flex-1" />
             <Button variant="primary" onClick={() => void doPush()} disabled={!!busy || isEmptyDiff(diff)}><ArrowUpFromLine className="h-3.5 w-3.5" />{behind ? 'Push anyway' : 'Push'}</Button>
           </div>
+          {!pv.remoteExists && <p className="text-2xs text-muted">Pull is disabled because this collection isn’t on the remote yet (looked for <span className="mono">{cfg.base ? cfg.base.replace(/^\/+|\/+$/g, '') + '/' : ''}{slugOf(col.name)}/inspectman.collection.json</span> on branch “{g.branch.trim() || 'main'}”). Push it first, or check the folder and branch above.</p>}
           <p className="text-2xs text-muted">Pull replaces local requests with the remote version; unsaved tabs are kept. Push makes a single commit and never force-pushes.</p>
         </section>
       )}

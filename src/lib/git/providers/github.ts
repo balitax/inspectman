@@ -50,7 +50,8 @@ export function githubProvider(c: ProviderConfig, owner: string, repo: string): 
       try {
         await send(`/git/refs/heads/${encodeURIComponent(c.branch).replace(/%2F/g, '/')}`, 'PATCH', { sha: commit.sha, force: false })
       } catch (e) {
-        if (e instanceof GitProviderError && e.status === 422) throw new ConflictError(BRANCH_MOVED, 422)
+        if (e instanceof GitProviderError && e.status === 422 && /fast.?forward/i.test(e.message)) throw new ConflictError(BRANCH_MOVED, 422)
+        if (e instanceof GitProviderError && e.status === 422) throw new GitProviderError(`${e.message}. If the branch is protected, push to another branch (or allow this token to bypass protection).`, 422)
         throw e
       }
       return commit.sha

@@ -17,6 +17,8 @@ export interface Fake {
   advance: (files: Files) => void
   /** The branch moves during the next push (after our last read). */
   race: () => void
+  /** The next write is rejected like a protected branch would be. */
+  rejectNextWrite: (status: number, message: string) => void
   seen: { headers: Record<string, string>[]; urls: string[]; commits: number }
 }
 
@@ -30,6 +32,8 @@ export function installFake(kind: ProviderKind, initial: Files = {}, opts: { bas
   const put = (files: Files) => { const sha = `c${++n}`; commits.set(sha, files); for (const t of Object.values(files)) blobs.set(hash(t), t); return sha }
   let head = put(initial)
   let raceNext = false
+  let reject: { status: number; message: string } | null = null
+  const rejected = () => { if (!reject) return undefined; const r = reject; reject = null; return res({ message: r.message }, r.status) }
   const seen: Fake['seen'] = { headers: [], urls: [], commits: 0 }
   const advance = (files: Files) => { head = put(files) }
   const cur = () => commits.get(head)!
@@ -57,6 +61,7 @@ export function installFake(kind: ProviderKind, initial: Files = {}, opts: { bas
       if (p === `${base}/git/trees` && method === 'POST') { const f = { ...commits.get(body.base_tree.slice(1))! }; for (const e of body.tree) { if (e.sha === null) delete f[e.path]; else f[e.path] = e.content } const sha = `pending${++n}`; commits.set(sha, f); return res({ sha: 'T' + sha }) }
       if (p === `${base}/git/commits`) { const f = commits.get(body.tree.slice(1))!; void f; return res({ sha: `new:${body.tree.slice(1)}` }) }
       if (p === `${base}/git/refs/heads/main` && method === 'PATCH') {
+        { const rj = rejected(); if (rj) return rj }
         if (raceNext) { raceNext = false; return res({ message: 'Update is not a fast forward' }, 422) }
         head = put(commits.get(body.sha.replace('new:', ''))!); seen.commits++; return res({})
       }
@@ -72,7 +77,9 @@ export function installFake(kind: ProviderKind, initial: Files = {}, opts: { bas
         return res(items)
       }
       if (p.startsWith(`${base}/repository/blobs/`)) return res(blobs.get(p.split('/blobs/')[1].replace('/raw', ''))!)
+      if (p.startsWith(`${base}/repository/files/`)) { const f = cur()[p.split('/files/')[1]]; return f === undefined ? nf() : res({}) }
       if (p === `${base}/repository/commits` && method === 'POST') {
+        { const rj = rejected(); if (rj) return rj }
         const r = apply((f) => { for (const a of body.actions) {
           if (a.action === 'create') { if (f[a.file_path] !== undefined) return `A file with this name already exists: ${a.file_path}`; f[a.file_path] = a.content }
           else if (a.action === 'update') { if (f[a.file_path] === undefined) return `A file with this name doesn't exist: ${a.file_path}`; f[a.file_path] = a.content }
@@ -87,11 +94,13 @@ export function installFake(kind: ProviderKind, initial: Files = {}, opts: { bas
       if (p === `${base}/branches/main`) return res({ commit: { id: branchGet() } })
       if (p.startsWith(`${base}/git/trees/`)) return res({ truncated: false, tree: Object.entries(commits.get(p.split('/').pop()!)!).map(([path, t]) => ({ path, type: 'blob', sha: hash(t) })) })
       if (p.startsWith(`${base}/git/blobs/`)) return res({ encoding: 'base64', content: b64(blobs.get(p.split('/').pop()!)!) })
+      if (p.startsWith(`${base}/contents/`) && method === 'GET') { const f = cur()[p.split('/contents/')[1]]; return f === undefined ? nf() : res({ sha: hash(f) }) }
       if (p === `${base}/contents` && method === 'POST') {
+        { const rj = rejected(); if (rj) return rj }
         const r = apply((f) => { for (const x of body.files) {
-          if (x.operation === 'create') { if (f[x.path] !== undefined) return 'exists'; f[x.path] = unb64(x.content) }
-          else { if (f[x.path] === undefined || hash(f[x.path]) !== x.sha) return 'sha mismatch'; if (x.operation === 'update') f[x.path] = unb64(x.content); else delete f[x.path] } } })
-        return r ? res({ message: 'conflict' }, 409) : res({ commit: { sha: head } }, 201)
+          if (x.operation === 'create') { if (f[x.path] !== undefined) return 'repository file already exists'; f[x.path] = unb64(x.content) }
+          else { if (f[x.path] === undefined || hash(f[x.path]) !== x.sha) return 'sha does not match [given: ' + x.sha + ']'; if (x.operation === 'update') f[x.path] = unb64(x.content); else delete f[x.path] } } })
+        return r ? res({ message: (await r.json()).message }, 409) : res({ commit: { sha: head } }, 201)
       }
     }
 
@@ -105,6 +114,7 @@ export function installFake(kind: ProviderKind, initial: Files = {}, opts: { bas
         return f[path] === undefined ? nf() : res(f[path])
       }
       if (p === `${base}/src` && method === 'POST') {
+        { const rj = rejected(); if (rj) return rj }
         const form = init.body as URLSearchParams
         const r = apply((f) => { for (const [k, v] of form.entries()) { if (k.startsWith('/')) f[k.slice(1)] = v; else if (k === 'files') delete f[v] } })
         return r ?? res('', 201)
@@ -113,5 +123,5 @@ export function installFake(kind: ProviderKind, initial: Files = {}, opts: { bas
     return res({ message: `unhandled ${method} ${p}` }, 500)
   }) as typeof fetch
 
-  return { cfg, files: cur, head: () => head, advance, race: () => { raceNext = true }, seen }
+  return { cfg, files: cur, head: () => head, advance, race: () => { raceNext = true }, rejectNextWrite: (status, message) => { reject = { status, message } }, seen }
 }

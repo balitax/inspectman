@@ -42,18 +42,25 @@ export function giteaProvider(c: ProviderConfig, owner: string, repo: string): G
       return out
     },
     async commit(head, ch: CommitChange) {
-      const files = [
-        ...Object.entries(ch.put).map(([path, content]) => (ch.existing[path] !== undefined ? { operation: 'update', path, content: b64(content), sha: ch.existing[path] } : { operation: 'create', path, content: b64(content) })),
-        ...ch.remove.map((path) => ({ operation: 'delete', path, sha: ch.existing[path] })),
-      ]
-      if (!files.length) return head.sha
+      if (!Object.keys(ch.put).length && !ch.remove.length) return head.sha
       if ((await tip()) !== head.sha) throw new ConflictError(BRANCH_MOVED, 409)
+      /** Current blob sha of a file on the branch, or undefined when it doesn't exist. */
+      const lookup = async (path: string): Promise<string | undefined> => {
+        try { return (await http<{ sha: string }>(o, `${r}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${head.sha}`, { headers: headers() })).sha }
+        catch (e) { if (e instanceof GitProviderError && e.status === 404) return undefined; throw e }
+      }
+      const build = async (known: (p: string) => Promise<string | undefined> | string | undefined) => Promise.all([
+        ...Object.entries(ch.put).map(async ([path, content]) => { const sha = await known(path); return sha !== undefined ? { operation: 'update', path, content: b64(content), sha } : { operation: 'create', path, content: b64(content) } }),
+        ...ch.remove.map(async (path) => ({ operation: 'delete', path, sha: await known(path) })),
+      ])
+      const send = async (files: unknown[]) => (await http<{ commit: { sha: string } }>(o, `${r}/contents`, { method: 'POST', headers: headers(true), body: JSON.stringify({ branch: c.branch, message: ch.message, files }) })).commit.sha
       try {
-        const res = await http<{ commit: { sha: string } }>(o, `${r}/contents`, { method: 'POST', headers: headers(true), body: JSON.stringify({ branch: c.branch, message: ch.message, files }) })
-        return res.commit.sha
+        return await send(await build((p) => ch.existing[p]))
       } catch (e) {
-        if (e instanceof GitProviderError && (e.status === 409 || e.status === 422)) throw new ConflictError(BRANCH_MOVED, e.status)
         if (e instanceof GitProviderError && (e.status === 404 || e.status === 405)) throw new GitProviderError('This server does not support multi-file commits (needs Gitea 1.20+ or Forgejo).', e.status)
+        // Listing and reality disagreed (file exists / sha mismatch): ask the server per file and retry once.
+        if (e instanceof GitProviderError && (e.status === 409 || e.status === 422) && /exist|sha|does not match|outdated/i.test(e.message)) return send(await build(lookup))
+        if (e instanceof GitProviderError && /protect/i.test(e.message)) throw new GitProviderError(`${e.message}. The branch is protected — push to another branch, or allow this token to push.`, e.status)
         throw e
       }
     },

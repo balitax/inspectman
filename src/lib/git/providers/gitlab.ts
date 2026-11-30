@@ -42,18 +42,24 @@ export function gitlabProvider(c: ProviderConfig, path: string): GitProvider {
       return out
     },
     async commit(head, ch: CommitChange) {
-      const actions = [
-        ...Object.entries(ch.put).map(([file_path, content]) => ({ action: ch.existing[file_path] !== undefined ? 'update' : 'create', file_path, content })),
-        ...ch.remove.map((file_path) => ({ action: 'delete', file_path })),
-      ]
-      if (!actions.length) return head.sha
+      if (!Object.keys(ch.put).length && !ch.remove.length) return head.sha
       // The commits API has no fast-forward-only flag: re-check the tip right before writing.
       if ((await tip()) !== head.sha) throw new ConflictError(BRANCH_MOVED, 409)
+      const exists = async (file: string) => {
+        try { await http(o, `${proj}/repository/files/${encodeURIComponent(file)}?ref=${head.sha}`, { headers: headers(), method: 'HEAD', as: 'none' }); return true }
+        catch (e) { if (e instanceof GitProviderError && e.status === 404) return false; throw e }
+      }
+      const build = (known: (f: string) => boolean | Promise<boolean>) => Promise.all([
+        ...Object.entries(ch.put).map(async ([file_path, content]) => ({ action: (await known(file_path)) ? 'update' : 'create', file_path, content })),
+        ...ch.remove.map(async (file_path) => ({ action: 'delete', file_path })),
+      ])
+      const send = async (actions: unknown[]) => (await http<{ id: string }>(o, `${proj}/repository/commits`, { method: 'POST', headers: headers(true), body: JSON.stringify({ branch: c.branch, commit_message: ch.message, start_sha: head.sha, actions }) })).id
       try {
-        const r = await http<{ id: string }>(o, `${proj}/repository/commits`, { method: 'POST', headers: headers(true), body: JSON.stringify({ branch: c.branch, commit_message: ch.message, start_sha: head.sha, actions }) })
-        return r.id
+        return await send(await build((f) => ch.existing[f] !== undefined))
       } catch (e) {
-        if (e instanceof GitProviderError && (e.status === 400 || e.status === 409) && /already exists|doesn't exist|does not exist|conflict/i.test(e.message)) throw new ConflictError(BRANCH_MOVED, e.status)
+        // The listing and reality disagreed (e.g. a file exists that we didn't see): ask the server per file and retry once.
+        if (e instanceof GitProviderError && e.status === 400 && /already exists|doesn't exist|does not exist/i.test(e.message)) return send(await build(exists))
+        if (e instanceof GitProviderError && (e.status === 403 || /not allowed to push|protected/i.test(e.message))) throw new GitProviderError(`${e.message}. The branch is probably protected — push to another branch, or allow your role to push to it.`, e.status)
         throw e
       }
     },

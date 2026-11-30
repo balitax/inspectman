@@ -127,6 +127,32 @@ describe.each(KINDS)('%s provider', (kind) => {
   })
 })
 
+describe.each(KINDS)('%s: failures that are not conflicts', (kind) => {
+  it('shows the server’s reason for a rejected write instead of “branch changed”', async () => {
+    const f = installFake(kind, { 'README.json': '{}' }); const t = createProvider(f.cfg)
+    const pv = await preview(t, col(), [], cfg)
+    f.rejectNextWrite(kind === 'gitlab' || kind === 'bitbucket' ? 403 : 422, 'You are not allowed to push into this branch (protected)')
+    const err = await push(t, pv, 'x').catch((e) => e)
+    expect(err).toBeInstanceOf(GitProviderError)
+    expect(err).not.toBeInstanceOf(ConflictError)
+    expect(err.message).toMatch(/not allowed to push/)
+    expect(err.message).not.toMatch(/branch changed on the server/)
+  })
+})
+
+describe.each(['gitlab', 'gitea'] as const)('%s: stale file listing', (kind) => {
+  it('recovers when files exist on the server that the listing did not show', async () => {
+    const c = col()
+    const f = installFake(kind, {}); const t = createProvider(f.cfg)
+    await push(t, await preview(t, c, [], cfg), 'init')
+    const edited = { ...c, requests: [{ ...c.requests[0], url: 'http://changed' }, c.requests[1]] }
+    const pv = await preview(t, edited, [], cfg)
+    pv.refs = {}                                  // pretend the listing missed everything
+    await push(t, pv, 'edit')
+    expect(f.files()['api/my-api/a.request.json']).toContain('http://changed')
+  })
+})
+
 describe('self-hosted servers', () => {
   it('GitHub Enterprise uses /api/v3 on the given host', async () => {
     const f = installFake('github', {}, { baseUrl: 'https://ghe.example.com/' })
