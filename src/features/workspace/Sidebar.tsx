@@ -7,7 +7,7 @@ import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { useCopy } from '@/hooks/use-copy'
 import { useRequestContext } from '@/hooks/use-vars'
 import { draftToCurl } from '@/lib/client/curl'
-import { buildTree, folderOf, titleOf, type FolderNode } from '@/lib/client/folders'
+import { buildTree, folderOf, titleOf, folderDescription, type FolderNode } from '@/lib/client/folders'
 import { draftFromHttpRequest } from '@/lib/client/from-request'
 import { parseImportFile } from '@/lib/client/import'
 import { collectionToHtml, collectionToMarkdown } from '@/lib/client/docs'
@@ -19,6 +19,7 @@ import { useRequestStore } from '@/stores/request-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { Collection, RequestDraft } from '@/types/workspace'
 import { CollectionDialog } from './CollectionDialog'
+import { DescriptionDialog } from './DescriptionDialog'
 import { GitSyncDialog } from './GitSyncDialog'
 import { OpenApiDialog } from './OpenApiDialog'
 import { ImportCurlDialog } from './ImportCurlDialog'
@@ -79,7 +80,9 @@ function RequestRow({ r, collectionId, depth }: { r: RequestDraft; collectionId:
 }
 
 function FolderRow({ node, collectionId, depth, forceOpen, onRun }: { node: FolderNode; collectionId: string; depth: number; forceOpen: boolean; onRun: RunHandler }) {
-  const { addRequestTo, deleteFolder, renameFolder } = useWorkspaceStore()
+  const { addRequestTo, deleteFolder, renameFolder, setFolderDescription } = useWorkspaceStore()
+  const folderDoc = useWorkspaceStore((s) => folderDescription(s.collections.find((c) => c.id === collectionId) ?? {}, node.path))
+  const [docOpen, setDocOpen] = useState(false)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(node.name)
@@ -108,11 +111,13 @@ function FolderRow({ node, collectionId, depth, forceOpen, onRun }: { node: Fold
               { label: 'Add request', icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => { setOpen(true); addRequestTo(collectionId, node.path) } },
               { label: 'Run folder…', icon: <PlayCircle className="h-3.5 w-3.5" />, onSelect: () => onRun({ collectionId, folder: node.path }) },
               { label: 'Rename', icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => { setName(node.name); setEditing(true) } },
+              { label: folderDoc ? 'Edit description…' : 'Add description…', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => setDocOpen(true) },
               { label: 'Delete folder', icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: () => deleteFolder(collectionId, node.path) },
             ]} />
           </span>
         )}
       </div>
+      <DescriptionDialog open={docOpen} title={`Folder “${node.name}”`} initial={folderDoc} onSave={(v) => setFolderDescription(collectionId, node.path, v)} onClose={() => setDocOpen(false)} />
       {expanded && <ul><FolderTree node={node} collectionId={collectionId} depth={depth + 1} forceOpen={forceOpen} onRun={onRun} /></ul>}
     </li>
   )

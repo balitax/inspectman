@@ -99,6 +99,8 @@ export function collectionToFiles(c: Collection, opts: ToFilesOptions = {}): Fil
     format: FORMAT_VERSION,
     id: c.id,
     name: c.name,
+    description: c.description || undefined,
+    folders: c.folders && Object.keys(c.folders).length ? c.folders : undefined,
     auth: c.auth ? secret(c.auth) : undefined,
     variables: stripKv(c.variables),
     preScript: c.preScript || undefined,
@@ -216,6 +218,8 @@ export function filesToCollection(files: Files, dir = ''): Collection {
     requests: reqs.map((r) => r.draft),
   }
   if (meta.auth) c.auth = { ...newDraft().auth, ...(meta.auth as Partial<Auth>) }
+  if (typeof meta.description === 'string') c.description = meta.description
+  if (meta.folders && typeof meta.folders === 'object') c.folders = meta.folders as Collection['folders']
   if (meta.variables) c.variables = withKv(meta.variables as KV[])
   if (typeof meta.preScript === 'string') c.preScript = meta.preScript
   if (typeof meta.testScript === 'string') c.testScript = meta.testScript

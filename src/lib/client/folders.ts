@@ -33,3 +33,7 @@ export const isInFolder = (r: RequestDraft, path: string[]) => {
   const f = folderOf(r)
   return path.every((p, i) => f[i] === p)
 }
+
+/** Key under which a folder's documentation is stored in `Collection.folders`. */
+export const folderKey = (path: string[]) => path.join('/')
+export const folderDescription = (c: { folders?: Record<string, { description?: string }> }, path: string[]) => c.folders?.[folderKey(path)]?.description?.trim() ?? ''

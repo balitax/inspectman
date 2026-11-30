@@ -74,6 +74,8 @@ export interface RequestDraft {
   testScript?: string
   /** Folder path inside the collection, e.g. ["Users", "Admin"] */
   folder?: string[]
+  /** Free-text documentation (Markdown). Shown in generated docs and the OpenAPI spec. */
+  description?: string
 }
 
 export type AssertSource = 'status' | 'time' | 'size' | 'header' | 'body' | 'jsonpath'
@@ -101,6 +103,10 @@ export interface Collection {
   /** Scripts that run before/after every request in the collection */
   preScript?: string
   testScript?: string
+  /** Collection-level documentation */
+  description?: string
+  /** Folder documentation, keyed by folderKey(path) */
+  folders?: Record<string, { description?: string }>
   /** false = scripts are stored but never run (default for imported collections that contain scripts) */
   scriptsEnabled?: boolean
 }

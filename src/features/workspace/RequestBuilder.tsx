@@ -25,7 +25,7 @@ import { TestsEditor } from './TestsEditor'
 import { FormDataEditor } from './FormDataEditor'
 import { KeyValueEditor } from './KeyValueEditor'
 
-type Section = 'params' | 'headers' | 'body' | 'auth' | 'scripts' | 'tests' | 'settings'
+type Section = 'params' | 'headers' | 'body' | 'auth' | 'scripts' | 'tests' | 'docs' | 'settings'
 const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 const HEADER_NAMES = ['Accept', 'Accept-Language', 'Authorization', 'Cache-Control', 'Content-Type', 'If-None-Match', 'Origin', 'X-API-Key', 'X-Request-ID']
 
@@ -54,6 +54,7 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
     { id: 'body', label: 'Body', badge: d.bodyType !== 'none' ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="has body" /> : null },
     { id: 'scripts', label: 'Scripts', badge: (d.preScript?.trim() || d.testScript?.trim()) ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="has scripts" /> : null },
     { id: 'tests', label: 'Tests', badge: count((d.tests ?? []).filter((t) => t.enabled).length + (d.extract ?? []).filter((x) => x.enabled).length) },
+    { id: 'docs', label: 'Docs', badge: d.description?.trim() ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="has description" /> : null },
     { id: 'settings', label: 'Settings', badge: d.settings?.timeoutMs ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="custom settings" /> : null },
     { id: 'auth', label: 'Auth', badge: d.auth.type !== 'none' && d.auth.type !== 'inherit' ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="auth configured" /> : null },
   ]
@@ -151,6 +152,13 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
         )}
         {section === 'scripts' && <ScriptsEditor pre={d.preScript ?? ''} test={d.testScript ?? ''} onPre={(preScript) => patch({ preScript })} onTest={(testScript) => patch({ testScript })} collectionScriptsOff={collection?.scriptsEnabled === false && !!(d.preScript?.trim() || d.testScript?.trim() || collection.preScript?.trim() || collection.testScript?.trim())} hasCollectionScripts={!!(collection?.preScript?.trim() || collection?.testScript?.trim())} />}
         {section === 'tests' && <TestsEditor tests={d.tests ?? []} extract={d.extract ?? []} onTests={(tests) => patch({ tests })} onExtract={(extract) => patch({ extract })} />}
+        {section === 'docs' && (
+          <div className="space-y-2 p-3">
+            <Field label="Description" hint="Markdown. Shown in generated docs (Markdown, HTML, Swagger/OpenAPI) and exported to Postman.">
+              {(id) => <Textarea id={id} rows={8} value={d.description ?? ''} onChange={(e) => patch({ description: e.target.value })} placeholder="What does this endpoint do? Mention required headers, error cases, rate limits…" />}
+            </Field>
+          </div>
+        )}
         {section === 'settings' && (
           <div className="max-w-md space-y-3 p-3">
             <Field label="Request timeout (ms)" hint={`0 uses the default from Settings (${defaultTimeout ? `${defaultTimeout} ms` : 'no timeout'}). The request is aborted and reported as timed out when exceeded.`}>

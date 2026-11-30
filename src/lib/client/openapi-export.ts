@@ -1,7 +1,7 @@
 import { dump } from 'js-yaml'
 import type { Auth, Collection, Example, RequestDraft } from '@/types/workspace'
 import { stripQuery } from './build'
-import { buildTree, folderOf, titleOf } from './folders'
+import { buildTree, folderDescription, folderOf, titleOf } from './folders'
 
 /**
  * Collection → OpenAPI 3.0 document (and a Swagger UI page).
@@ -158,6 +158,7 @@ export function collectionToOpenApi(c: Collection, opts: OpenApiOptions = {}): O
   const schemes = new Map<string, J>()
   const servers = new Map<string, number>()
   const tagOrder: string[] = []
+  const tagDocs: Record<string, string> = {}
   const opIds = new Set<string>()
   let skipped = 0
 
@@ -190,13 +191,13 @@ export function collectionToOpenApi(c: Collection, opts: OpenApiOptions = {}): O
       }
 
     const tag = folderOf(r).join(' / ')
-    if (tag && !tagOrder.includes(tag)) tagOrder.push(tag)
+    if (tag && !tagOrder.includes(tag)) { tagOrder.push(tag); tagDocs[tag] = folderDescription(c, folderOf(r)) }
     const base = titleOf(r).replace(/[^A-Za-z0-9]+(.)?/g, (_, ch: string) => (ch ? ch.toUpperCase() : '')).replace(/^./, (x) => x.toLowerCase()) || method
     let opId = base, n = 2
     while (opIds.has(opId)) opId = `${base}${n++}`
     opIds.add(opId)
 
-    const op: J = { operationId: opId, summary: titleOf(r) }
+    const op: J = { operationId: opId, summary: titleOf(r), ...(r.description?.trim() ? { description: r.description.trim() } : {}) }
     if (tag) op.tags = [tag]
     if (params.length) op.parameters = params
     const body = method === 'get' || method === 'head' ? undefined : bodyOf(r, warn)
@@ -217,9 +218,9 @@ export function collectionToOpenApi(c: Collection, opts: OpenApiOptions = {}): O
   const sorted = [...servers.entries()].sort((a, b) => b[1] - a[1]).map(([url]) => url)
   const spec: J = {
     openapi: '3.0.3',
-    info: { title: c.name, version: opts.version ?? '1.0.0', ...(opts.description ? { description: opts.description } : {}), 'x-generated-by': 'Inspectman' },
+    info: { title: c.name, version: opts.version ?? '1.0.0', ...((opts.description ?? c.description)?.trim() ? { description: (opts.description ?? c.description)!.trim() } : {}), 'x-generated-by': 'Inspectman' },
     ...(sorted.length ? { servers: sorted.map((url) => ({ url, ...(serverVars(url) ? { variables: serverVars(url) } : {}) })) } : {}),
-    ...(tagOrder.length ? { tags: tagOrder.map((name) => ({ name })) } : {}),
+    ...(tagOrder.length ? { tags: tagOrder.map((name) => ({ name, ...(tagDocs[name] ? { description: tagDocs[name] } : {}) })) } : {}),
     paths,
     ...(schemes.size ? { components: { securitySchemes: Object.fromEntries(schemes) } } : {}),
     ...(rootScheme ? { security: [{ [rootScheme.name]: rootScheme.scopes }] } : {}),

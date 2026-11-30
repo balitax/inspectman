@@ -1,7 +1,7 @@
 import { uid } from '@/lib/utils'
 import type { Auth, Collection, Environment, KV, RequestDraft } from '@/types/workspace'
 import { stripQuery } from './build'
-import { buildTree, titleOf, type FolderNode } from './folders'
+import { buildTree, folderDescription, titleOf, type FolderNode } from './folders'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type J = any
@@ -59,22 +59,22 @@ function itemOut(d: RequestDraft): J {
   return {
     name: titleOf(d) || d.url || 'Untitled',
     ...(d.preScript?.trim() || d.testScript?.trim() ? { event: eventsOut(d.preScript, d.testScript) } : {}),
-    request: { method: d.method, header: kvOut(d.headers), body: bodyOut(d), url: urlOut(d), ...(auth ? { auth } : {}) },
+    request: { method: d.method, header: kvOut(d.headers), body: bodyOut(d), url: urlOut(d), ...(auth ? { auth } : {}), ...(d.description?.trim() ? { description: d.description.trim() } : {}) },
     response: (d.examples ?? []).map((e) => ({ name: e.name, status: e.statusText, code: e.status, header: e.headers.map((h) => ({ key: h.name, value: h.value })), body: e.body, originalRequest: undefined })),
   }
 }
 
-function tree(node: FolderNode): J[] {
-  return [...node.folders.map((f) => ({ name: f.name, item: tree(f) })), ...node.requests.map(itemOut)]
+function tree(node: FolderNode, c: Collection): J[] {
+  return [...node.folders.map((f) => { const doc = folderDescription(c, f.path); return { name: f.name, ...(doc ? { description: doc } : {}), item: tree(f, c) } }), ...node.requests.map(itemOut)]
 }
 
 /** Collection → Postman Collection v2.1 JSON (re-importable in Postman). */
 export function toPostmanCollection(c: Collection): J {
   const auth = c.auth ? authOut(c.auth) : undefined
   return {
-    info: { _postman_id: uid('pm'), name: c.name, schema: SCHEMA },
+    info: { _postman_id: uid('pm'), name: c.name, schema: SCHEMA, ...(c.description?.trim() ? { description: c.description.trim() } : {}) },
     // WebSocket / SSE requests have no equivalent in the v2.1 collection format.
-    item: tree(buildTree(c.requests.filter((r) => (r.kind ?? 'http') === 'http'))),
+    item: tree(buildTree(c.requests.filter((r) => (r.kind ?? 'http') === 'http')), c),
     ...(auth ? { auth } : {}),
     ...(c.preScript?.trim() || c.testScript?.trim() ? { event: eventsOut(c.preScript, c.testScript) } : {}),
     ...(c.variables?.length ? { variable: c.variables.filter((v) => v.key).map((v) => ({ key: v.key, value: v.value, ...(v.enabled ? {} : { disabled: true }) })) } : {}),

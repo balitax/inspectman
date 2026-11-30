@@ -8,7 +8,7 @@ import { executeRequest, SendError } from '@/lib/client/send'
 import { diffVars, getScriptBackend, runScripts, type ScriptContext, type ScriptHost, type ScriptResult } from '@/lib/script/engine'
 import { tryParseJson } from '@/lib/formatting'
 import { explainUrlVariables, resolveVars, unresolvedVars } from '@/lib/client/vars'
-import { folderOf, isInFolder, titleOf } from '@/lib/client/folders'
+import { folderKey, folderOf, isInFolder, titleOf } from '@/lib/client/folders'
 import { uid } from '@/lib/utils'
 import type { HttpRequest } from '@/types/request'
 import type { Auth, Collection, Environment, Extracted, Extraction, KV, RequestDraft, ResponseState, Tab, TestResult } from '@/types/workspace'
@@ -55,12 +55,13 @@ interface WorkspaceState {
   renameCollection: (id: string, name: string) => void
   deleteCollection: (id: string) => void
   addRequestTo: (collectionId: string, folder?: string[], kind?: RequestDraft['kind']) => void
-  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'auth' | 'variables' | 'preScript' | 'testScript' | 'scriptsEnabled'>>) => void
+  updateCollection: (id: string, patch: Partial<Pick<Collection, 'name' | 'auth' | 'variables' | 'preScript' | 'testScript' | 'scriptsEnabled' | 'description' | 'folders'>>) => void
   duplicateRequest: (collectionId: string, requestId: string) => void
   moveRequest: (fromCollectionId: string, requestId: string, toCollectionId: string, folder: string[]) => void
   renameFolder: (collectionId: string, path: string[], name: string) => void
   importRequests: (collectionId: string, rs: RequestDraft[]) => void
   deleteFolder: (collectionId: string, path: string[]) => void
+  setFolderDescription: (collectionId: string, path: string[], description: string) => void
   restoreRequests: (collectionId: string, rs: RequestDraft[]) => void
   deleteRequest: (collectionId: string, requestId: string) => void
   restoreCollection: (c: Collection) => void
@@ -430,8 +431,16 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           f[path.length - 1] = n
           return { ...r, folder: f }
         }
+        const oldKey = folderKey(path), newKey = folderKey([...path.slice(0, -1), n])
+        /** Folder documentation follows the rename (including sub-folders). */
+        const moveDocs = (folders?: Collection['folders']) => {
+          if (!folders) return folders
+          const out: NonNullable<Collection['folders']> = {}
+          for (const [k, v] of Object.entries(folders)) out[k === oldKey || k.startsWith(oldKey + '/') ? newKey + k.slice(oldKey.length) : k] = v
+          return out
+        }
         set((s) => ({
-          collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: c.requests.map(rename) } : c)),
+          collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: c.requests.map(rename), folders: moveDocs(c.folders) } : c)),
           tabs: s.tabs.map((t) => (t.collectionId === collectionId ? { ...t, draft: rename(t.draft) } : t)),
         }))
       },
@@ -442,11 +451,25 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!removed.length) return
         const ids = new Set(removed.map((r) => r.id))
         set((s) => ({
-          collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: c.requests.filter((r) => !ids.has(r.id)) } : c)),
+          collections: s.collections.map((c) => {
+            if (c.id !== collectionId) return c
+            const key = folderKey(path)
+            const rest = c.folders ? Object.fromEntries(Object.entries(c.folders).filter(([k]) => k !== key && !k.startsWith(key + '/'))) : undefined
+            return { ...c, requests: c.requests.filter((r) => !ids.has(r.id)), folders: rest && Object.keys(rest).length ? rest : undefined }
+          }),
           tabs: s.tabs.map((t) => (ids.has(t.draft.id) ? { ...t, collectionId: undefined, dirty: true } : t)),
         }))
         toast.info(`Deleted folder “${path[path.length - 1]}” (${removed.length} request${removed.length === 1 ? '' : 's'})`, { label: 'Undo', onClick: () => get().restoreRequests(collectionId, removed) })
       },
+      setFolderDescription: (collectionId, path, description) => set((s) => ({
+        collections: s.collections.map((c) => {
+          if (c.id !== collectionId) return c
+          const folders = { ...(c.folders ?? {}) }
+          if (description.trim()) folders[folderKey(path)] = { description }
+          else delete folders[folderKey(path)]
+          return { ...c, folders: Object.keys(folders).length ? folders : undefined }
+        }),
+      })),
       restoreRequests: (collectionId, rs) => set((s) => ({
         collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: [...c.requests, ...rs] } : c)),
         tabs: s.tabs.map((t) => (rs.some((r) => r.id === t.draft.id) ? { ...t, collectionId } : t)),

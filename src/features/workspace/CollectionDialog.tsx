@@ -17,6 +17,7 @@ function Body({ id }: { id: string }) {
   return (
     <div className="space-y-5">
       <Field label="Collection name">{(fid) => <Input id={fid} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && update(id, { name: name.trim() })} />}</Field>
+      <Field label="Description" hint="Markdown. Appears at the top of generated docs and as the API description in OpenAPI.">{(fid) => <Textarea id={fid} rows={3} value={col.description ?? ''} onChange={(e) => update(id, { description: e.target.value })} placeholder="What is this API for?" />}</Field>
       <section>
         <h3 className="mb-1 text-xs font-semibold">Authorization</h3>
         <p className="mb-2 text-xs text-muted">Requests set to “Inherit auth from collection” use this.</p>

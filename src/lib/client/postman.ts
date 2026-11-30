@@ -13,6 +13,8 @@ export type PostmanImport =
   | { kind: 'environment'; environment: Environment }
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
+/** Postman descriptions are a string or `{ content, type }`. */
+const descOf = (v: unknown): string => (typeof v === 'string' ? v : v && typeof v === 'object' ? String((v as J).content ?? '') : '').trim()
 const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v))
 
 /** Postman stores many things as [{key, value}] lists (auth params, variables). */
@@ -63,8 +65,9 @@ function convertRequest(name: string, folder: string[], item: J, inherited: Auth
   const req = typeof item.request === 'string' ? { url: item.request, method: 'GET' } : item.request ?? {}
   const method = str(req.method || 'GET').toUpperCase()
   const { url, params } = buildUrl(req.url)
+  const description = descOf(item.request?.description) || descOf(item.description)
   const draft = newDraft({
-    name, folder, method: (METHODS.has(method) ? method : 'GET') as HttpMethod, url, params,
+    name, folder, ...(description ? { description } : {}), method: (METHODS.has(method) ? method : 'GET') as HttpMethod, url, params,
     headers: toKV(Array.isArray(req.header) ? req.header : []),
   })
 
@@ -107,13 +110,15 @@ function convertRequest(name: string, folder: string[], item: J, inherited: Auth
   return draft
 }
 
-function walk(items: J[], path: string[], inherited: Auth | undefined, out: RequestDraft[], warn: (m: string) => void, fs: FolderScripts, found: { n: number }) {
+function walk(items: J[], path: string[], inherited: Auth | undefined, out: RequestDraft[], warn: (m: string) => void, fs: FolderScripts, found: { n: number }, folders: Record<string, { description?: string }> = {}) {
   for (const it of items) {
     if (!it || typeof it !== 'object') continue
     const name = str(it.name) || 'Untitled'
     if (Array.isArray(it.item)) {
       const pre = scriptOf(it.event, 'prerequest'), test = scriptOf(it.event, 'test')
-      walk(it.item, [...path, name], parseAuth(it.auth)?.auth ?? inherited, out, warn, { pre: pre ? [...fs.pre, pre] : fs.pre, test: test ? [...fs.test, test] : fs.test }, found)
+      const fd = descOf(it.description)
+      if (fd) folders[[...path, name].join('/')] = { description: fd }
+      walk(it.item, [...path, name], parseAuth(it.auth)?.auth ?? inherited, out, warn, { pre: pre ? [...fs.pre, pre] : fs.pre, test: test ? [...fs.test, test] : fs.test }, found, folders)
     } else out.push(convertRequest(name, path, it, inherited, warn, fs, found))
   }
 }
@@ -147,7 +152,8 @@ export function parsePostman(json: unknown): PostmanImport {
   const warnings: string[] = []
   const requests: RequestDraft[] = []
   const found = { n: 0 }
-  walk(j.item, [], undefined, requests, (m) => warnings.push(m), { pre: [], test: [] }, found)
+  const folderDocs: Record<string, { description?: string }> = {}
+  walk(j.item, [], undefined, requests, (m) => warnings.push(m), { pre: [], test: [] }, found, folderDocs)
   if (!requests.length) throw new Error('This collection contains no requests.')
 
   const name = str(j.info.name) || 'Imported collection'
@@ -159,7 +165,7 @@ export function parsePostman(json: unknown): PostmanImport {
   if (hasScripts) warnings.unshift('Scripts were imported but are OFF — read them, then enable in the collection’s Settings (folder scripts are merged into each request)')
   return {
     kind: 'collection',
-    collection: { id: uid('col'), name, requests, auth: colAuth?.auth, variables: variables.length ? variables : undefined, preScript: preScript || undefined, testScript: testScript || undefined, scriptsEnabled: hasScripts ? false : undefined },
+    collection: { id: uid('col'), name, requests, ...(descOf(j.info.description) ? { description: descOf(j.info.description) } : {}), ...(Object.keys(folderDocs).length ? { folders: folderDocs } : {}), auth: colAuth?.auth, variables: variables.length ? variables : undefined, preScript: preScript || undefined, testScript: testScript || undefined, scriptsEnabled: hasScripts ? false : undefined },
     warnings: dedupe(warnings),
   }
 }

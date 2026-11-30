@@ -94,6 +94,7 @@ export function parseOpenApi(doc: J): { collection: Collection; warnings: string
 
       const d = newDraft({
         name: op.summary || op.operationId || `${m.toUpperCase()} ${path}`,
+        ...(typeof op.description === 'string' && op.description.trim() ? { description: op.description.trim() } : {}),
         method: m.toUpperCase() as HttpMethod,
         params: query,
         headers,
@@ -126,7 +127,7 @@ export function parseOpenApi(doc: J): { collection: Collection; warnings: string
   }
   if (!requests.length) throw new Error('No operations found in this OpenAPI document.')
   return {
-    collection: { id: uid('col'), name: doc.info?.title || 'Imported API', requests, auth: sec.auth, variables },
+    collection: { id: uid('col'), name: doc.info?.title || 'Imported API', requests, ...(typeof doc.info?.description === 'string' && doc.info.description.trim() ? { description: doc.info.description.trim() } : {}), ...(Object.keys(Object.fromEntries((Array.isArray(doc.tags) ? doc.tags : []).filter((t: J) => t?.name && typeof t.description === 'string' && t.description.trim()).map((t: J) => [String(t.name), { description: t.description.trim() }]))).length ? { folders: Object.fromEntries((Array.isArray(doc.tags) ? doc.tags : []).filter((t: J) => t?.name && typeof t.description === 'string' && t.description.trim()).map((t: J) => [String(t.name), { description: t.description.trim() }])) } : {}), auth: sec.auth, variables },
     warnings,
   }
 }
