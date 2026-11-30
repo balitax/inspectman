@@ -1,0 +1,68 @@
+import { useEffect, useState } from 'react'
+import { Plus, Send } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { EmptyState } from '@/components/ui/States'
+import { useElementWidth } from '@/hooks/use-element-width'
+import { useResizable } from '@/hooks/use-resizable'
+import { cn } from '@/lib/utils'
+import { useWorkspaceStore } from '@/stores/workspace-store'
+import { RequestBuilder } from './RequestBuilder'
+import { ResponsePanel } from './ResponsePanel'
+import { SaveDialog } from './SaveDialog'
+import { Sidebar } from './Sidebar'
+import { TabsBar } from './TabsBar'
+
+export function WorkspacePage() {
+  const { tabs, activeTabId, responses, send, newTab, saveTab } = useWorkspaceStore()
+  const tab = tabs.find((t) => t.draft.id === activeTabId)
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 900)
+  const [saveFor, setSaveFor] = useState<string | null>(null)
+  const [areaRef, width] = useElementWidth<HTMLDivElement>()
+  const sideBySide = width >= 1100
+  const split = useResizable(340, 140, 800, sideBySide ? 'x' : 'y')
+
+  const save = (id: string) => {
+    const t = useWorkspaceStore.getState().tabs.find((x) => x.draft.id === id)
+    if (t?.collectionId && useWorkspaceStore.getState().collections.some((c) => c.id === t.collectionId)) saveTab(id, t.collectionId)
+    else setSaveFor(id)
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      const id = useWorkspaceStore.getState().activeTabId
+      if (!mod || !id) return
+      if (e.key === 'Enter') { e.preventDefault(); void send(id) }
+      else if (e.key.toLowerCase() === 's') { e.preventDefault(); save(id) }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [send])
+
+  return (
+    <div className="flex h-full min-h-0">
+      {sidebarOpen && <aside aria-label="Collections and history" className="w-[250px] shrink-0 border-r border-border"><Sidebar /></aside>}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TabsBar sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((o) => !o)} />
+        {tab ? (
+          <div ref={areaRef} className={cn('flex min-h-0 flex-1', sideBySide ? 'flex-row' : 'flex-col')}>
+            <section aria-label="Request" className="min-h-0 min-w-0 flex-1 overflow-hidden">
+              <RequestBuilder key={tab.draft.id} tab={tab} sending={!!responses[tab.draft.id]?.sending} onSend={() => void send(tab.draft.id)} onSave={() => save(tab.draft.id)} />
+            </section>
+            <div role="separator" aria-orientation={sideBySide ? 'vertical' : 'horizontal'} aria-label="Resize response panel" tabIndex={0} {...split.handleProps}
+              className={cn('relative z-10 shrink-0 bg-border transition-colors hover:bg-primary focus-visible:bg-primary', sideBySide ? 'w-px cursor-col-resize' : 'h-px cursor-row-resize')}>
+              <span className={cn('absolute', sideBySide ? 'inset-y-0 -left-1.5 w-3' : 'inset-x-0 -top-1.5 h-3')} />
+            </div>
+            <section aria-label="Response" className="min-h-0 shrink-0 overflow-hidden bg-bg" style={sideBySide ? { width: split.size + 160 } : { height: split.size }}>
+              <ResponsePanel tabId={tab.draft.id} state={responses[tab.draft.id]} />
+            </section>
+          </div>
+        ) : (
+          <EmptyState icon={<Send className="h-5 w-5" />} title="No request open" description="Create a request or open one from a collection to get started."
+            action={<Button variant="primary" onClick={newTab}><Plus className="h-3.5 w-3.5" />New request</Button>} />
+        )}
+      </div>
+      <SaveDialog tabId={saveFor} onClose={() => setSaveFor(null)} />
+    </div>
+  )
+}

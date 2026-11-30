@@ -1,0 +1,39 @@
+import { PanelLeft, Plus, X } from 'lucide-react'
+import { METHOD_TEXT } from '@/components/ui/Badges'
+import { IconButton } from '@/components/ui/Button'
+import { cn } from '@/lib/utils'
+import { useWorkspaceStore } from '@/stores/workspace-store'
+import type { Tab } from '@/types/workspace'
+
+export const tabTitle = (t: Tab) => {
+  if (t.draft.name) return t.draft.name
+  try { return new URL(t.draft.url.replace(/\{\{[^}]+\}\}/g, 'x')).pathname || 'Untitled request' } catch { return t.draft.url || 'Untitled request' }
+}
+
+export function TabsBar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () => void; sidebarOpen: boolean }) {
+  const { tabs, activeTabId, setActiveTab, closeTab, newTab } = useWorkspaceStore()
+  return (
+    <div className="flex shrink-0 items-center border-b border-border bg-surface">
+      <IconButton label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} className="mx-1" onClick={onToggleSidebar} active={sidebarOpen}><PanelLeft className="h-4 w-4" /></IconButton>
+      <div role="tablist" aria-label="Open requests" className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
+        {tabs.map((t) => {
+          const active = t.draft.id === activeTabId
+          return (
+            <div key={t.draft.id} className={cn('group relative flex h-9 max-w-[200px] shrink-0 items-center border-r border-border', active ? 'bg-bg' : 'hover:bg-elevated/60')}>
+              {active && <span className="absolute inset-x-0 top-0 h-0.5 bg-primary" />}
+              <button role="tab" aria-selected={active} onClick={() => setActiveTab(t.draft.id)} className="flex min-w-0 items-center gap-1.5 pl-3 pr-1 text-xs">
+                <span className={cn('font-mono text-[10px] font-semibold', METHOD_TEXT[t.draft.method])}>{t.draft.method}</span>
+                <span className={cn('truncate', active ? 'text-fg' : 'text-muted')}>{tabTitle(t)}</span>
+              </button>
+              <span className="relative mx-1 flex h-5 w-5 shrink-0 items-center justify-center">
+                {t.dirty && <span className="absolute h-1.5 w-1.5 rounded-full bg-warning group-hover:hidden" aria-label="Unsaved changes" />}
+                <button onClick={() => closeTab(t.draft.id)} aria-label={`Close ${tabTitle(t)}`} className={cn('flex h-5 w-5 items-center justify-center rounded text-muted hover:bg-border hover:text-fg', t.dirty ? 'invisible group-hover:visible' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}><X className="h-3 w-3" /></button>
+              </span>
+            </div>
+          )
+        })}
+      </div>
+      <IconButton label="New request (Ctrl/⌘ T)" tipSide="left" className="mx-1" onClick={newTab}><Plus className="h-4 w-4" /></IconButton>
+    </div>
+  )
+}

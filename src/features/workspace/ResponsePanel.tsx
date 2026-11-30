@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import { AlertTriangle, Loader2, Send, Sparkles } from 'lucide-react'
+import { BodyViewer } from '@/components/json-viewer/BodyViewer'
+import { HeadersTab } from '@/components/request-detail/HeadersTab'
+import { TimingTab } from '@/components/request-detail/TimingTab'
+import { StatusBadge, Tag } from '@/components/ui/Badges'
+import { Button } from '@/components/ui/Button'
+import { CopyButton } from '@/components/ui/CopyButton'
+import { EmptyState } from '@/components/ui/States'
+import { Tabs, type TabDef } from '@/components/ui/Tabs'
+import { formatBytes, formatDuration } from '@/lib/formatting'
+import { useAiStore } from '@/stores/ai-store'
+import { useRequestStore } from '@/stores/request-store'
+import { useUiStore } from '@/stores/ui-store'
+import { useWorkspaceStore } from '@/stores/workspace-store'
+import type { ResponseState } from '@/types/workspace'
+
+type View = 'body' | 'headers' | 'timing'
+
+export function ResponsePanel({ tabId, state }: { tabId: string; state?: ResponseState }) {
+  const [view, setView] = useState<View>('body')
+  const cancel = useWorkspaceStore((s) => s.cancel)
+  const select = useRequestStore((s) => s.select)
+  const go = useUiStore((s) => s.go)
+  const setContextKind = useAiStore((s) => s.setContextKind)
+
+  if (state?.sending)
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted" role="status">
+        <Loader2 className="h-5 w-5 animate-spin text-primary" />Sending request…
+        <Button size="sm" onClick={() => cancel(tabId)}>Cancel</Button>
+      </div>
+    )
+
+  if (state?.error)
+    return (
+      <div className="p-4">
+        <div className="max-w-2xl rounded-xl border border-danger/30 bg-danger/10 p-4">
+          <p className="flex items-center gap-2 text-sm font-medium text-danger"><AlertTriangle className="h-4 w-4" />Request failed</p>
+          <p className="mt-1.5 text-sm">{state.error}</p>
+          {state.error.includes('CORS') && (
+            <p className="mt-2 text-xs text-muted">Web pages can only call servers that send CORS headers. The Inspectly Chrome extension (with host permissions) will not have this limit. Meanwhile, try a CORS-enabled API such as JSONPlaceholder or httpbin.org, or enable a <span className="mono">Mocks</span> rule.</p>
+          )}
+        </div>
+      </div>
+    )
+
+  const r = state?.request
+  if (!r) return <EmptyState icon={<Send className="h-5 w-5" />} title="Hit Send to get a response" description="The response body, headers and timing will show up here. Press Ctrl/⌘ + Enter to send quickly." />
+
+  const tabs: TabDef<View>[] = [{ id: 'body', label: 'Body' }, { id: 'headers', label: 'Headers', badge: <span className="rounded bg-elevated px-1 text-2xs text-muted">{r.responseHeaders.length}</span> }, { id: 'timing', label: 'Timing' }]
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1.5 text-xs">
+        <Tabs tabs={tabs} value={view} onChange={setView} label="Response sections" idPrefix="resp" />
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {r.mockedBy && <Tag tone="primary" className="normal-case">Mocked · {r.mockedBy}</Tag>}
+          <span className="flex items-center gap-1.5 text-muted">Status <StatusBadge status={r.status} text={r.statusText} /></span>
+          <span className="text-muted">Time <span className="mono text-fg">{formatDuration(r.duration)}</span></span>
+          <span className="text-muted">Size <span className="mono text-fg">{formatBytes(r.size)}</span></span>
+          <Button size="sm" variant="ghost" onClick={() => { select(r.id); setContextKind('request'); go('assistant') }} title="Ask the AI assistant about this response"><Sparkles className="h-3.5 w-3.5" />Ask AI</Button>
+          {r.responseBody && <CopyButton text={r.responseBody} label="Copy response body" toast="Response copied" />}
+        </div>
+      </div>
+      <div role="tabpanel" id={`resp-panel-${view}`} aria-labelledby={`resp-tab-${view}`} className="min-h-0 flex-1 overflow-auto">
+        {view === 'body' && <BodyViewer key={r.id} kind="response" text={r.responseBody} emptyTitle="No response body" emptyHint={`${r.status} ${r.statusText} — the server returned an empty body.`} />}
+        {view === 'headers' && <HeadersTab r={r} />}
+        {view === 'timing' && <TimingTab r={r} />}
+      </div>
+    </div>
+  )
+}
