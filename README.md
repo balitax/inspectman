@@ -207,6 +207,25 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 | Collection documentation | | Markdown, HTML |
 | Run results | | JSON |
 | Whole workspace backup | JSON (merge or replace) | JSON |
+| Git-friendly folder | Yes (*Import from folder*) | Yes (*Export to folder*) |
+
+### Collections in Git
+
+*Export to folder (Git)...* on a collection writes one file per request, so reviews and diffs show real changes:
+
+```
+<repo>/
+  my-api/
+    inspectman.collection.json        # name, auth, variables, collection scripts
+    users/admin/get-user.request.json # one request per file
+  environments/prod.env.json          # variable names only
+```
+
+- Output is deterministic (sorted keys, no random ids), and only changed files are rewritten.
+- **Secrets are never written**: tokens, passwords, API key values, OAuth secrets/tokens, and environment values stay local.
+- *Import from folder* matches by id: an existing collection is updated in place, keeping your local secrets, environment values and unsaved tabs.
+- Use your normal Git workflow (`git add`, commit, push, pull) on the folder. Built-in push/pull is planned.
+- Needs a Chromium browser for the folder picker. Import also works in other browsers through a fallback.
 
 ## AI assistant (bring your own key)
 

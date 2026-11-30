@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- Collections as files: *Export to folder (Git)* / *Import from folder (Git)* with one file per request, deterministic output, secrets excluded and local secrets kept on re-import.
+
 ## [0.1.0] - 2026-11-30
 
 First public release.

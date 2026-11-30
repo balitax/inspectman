@@ -48,6 +48,10 @@ interface WorkspaceState {
   createCollection: (name: string) => Collection
   addCollection: (c: Collection) => void
   addEnvironmentFull: (e: Environment) => void
+  /** Replaces a collection's content (e.g. after pulling from a folder); open, unedited tabs follow the new content. */
+  replaceCollection: (c: Collection) => void
+  /** Adds or updates an environment by id (names only are merged: existing values are kept when the incoming value is blank). */
+  upsertEnvironment: (e: Environment) => void
   renameCollection: (id: string, name: string) => void
   deleteCollection: (id: string) => void
   addRequestTo: (collectionId: string, folder?: string[], kind?: RequestDraft['kind']) => void
@@ -382,6 +386,17 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         set((s) => ({ collections: s.collections.map((c) => (c.id === collectionId ? { ...c, requests: [...c.requests, d] } : c)) }))
         get().openDraft(d, collectionId)
       },
+      replaceCollection: (c) => set((s) => ({
+        collections: s.collections.map((x) => (x.id === c.id ? c : x)),
+        tabs: s.tabs.map((t) => {
+          if (t.collectionId !== c.id || t.dirty) return t
+          const fresh = c.requests.find((r) => r.id === t.draft.id)
+          return fresh ? { ...t, draft: fresh } : t
+        }),
+      })),
+      upsertEnvironment: (e) => set((s) => (s.environments.some((x) => x.id === e.id)
+        ? { environments: s.environments.map((x) => (x.id === e.id ? e : x)) }
+        : { environments: [...s.environments, e], activeEnvId: s.activeEnvId ?? e.id })),
       updateCollection: (id, patch) => set((s) => ({ collections: s.collections.map((c) => (c.id === id ? { ...c, ...patch } : c)) })),
       duplicateRequest: (collectionId, requestId) => {
         const col = get().collections.find((c) => c.id === collectionId)
