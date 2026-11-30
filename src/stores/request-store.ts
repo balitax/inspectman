@@ -1,5 +1,8 @@
 import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { mockRequestSource, type RequestSource } from '@/adapters/request-source'
+import { idbStorage } from '@/lib/idb-storage'
+import { isDevtools } from '@/lib/env'
 import { isFailed, statusClassOf } from '@/lib/formatting'
 import type { HttpRequest, RequestFilters, SortDir, SortKey } from '@/types/request'
 import { toast } from './toast-store'
@@ -26,7 +29,20 @@ interface RequestState {
   addMany: (rs: HttpRequest[]) => void
 }
 
-export const useRequestStore = create<RequestState>((set, get) => ({
+const noStorage = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined }
+const KEEP = 200 // most recent requests kept across reloads
+const MAX_BODY = 100_000 // per body, characters
+
+const slim = (r: HttpRequest): HttpRequest => ({
+  ...r,
+  requestBody: r.requestBody && r.requestBody.length > MAX_BODY ? `${r.requestBody.slice(0, MAX_BODY)}\n… [truncated]` : r.requestBody,
+  responseBody: r.responseBody && r.responseBody.length > MAX_BODY ? `${r.responseBody.slice(0, MAX_BODY)}\n… [truncated]` : r.responseBody,
+})
+
+/** What survives a reload: requests sent from the app, not live DevTools captures (those belong to the inspected page). */
+export const persistable = (requests: HttpRequest[]) => requests.filter((r) => !r.id.startsWith('cap_')).slice(-KEEP).map(slim)
+
+export const useRequestStore = create<RequestState>()(persist((set, get) => ({
   requests: [],
   loadState: 'ready',
   selectedId: null,
@@ -64,6 +80,13 @@ export const useRequestStore = create<RequestState>((set, get) => ({
   },
 
   addMany: (rs) => set((s) => ({ requests: [...s.requests, ...rs], loadState: 'ready' })),
+}), {
+  name: 'inspectly:history',
+  version: 1,
+  // The DevTools panel shares storage with the app tab; it must neither read nor overwrite the app's history.
+  storage: createJSONStorage(() => (isDevtools ? noStorage : idbStorage)),
+  partialize: (s) => ({ requests: persistable(s.requests) }),
+  merge: (persisted, current) => ({ ...current, requests: (persisted as { requests?: HttpRequest[] } | undefined)?.requests ?? current.requests }),
 }))
 
 /** Pure filter + sort used by the list, export, and counts. */

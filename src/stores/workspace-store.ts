@@ -1,13 +1,17 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { defaultCollections, defaultEnvironments } from '@/data/default-workspace'
-import { buildResolved, newDraft } from '@/lib/client/build'
+import { evaluateAssertions, extractValue } from '@/lib/client/assertions'
+import { buildResolved, kv, newDraft } from '@/lib/client/build'
 import { executeRequest, SendError } from '@/lib/client/send'
 import { explainUrlVariables, unresolvedVars } from '@/lib/client/vars'
 import { folderOf, isInFolder, titleOf } from '@/lib/client/folders'
 import { uid } from '@/lib/utils'
-import type { Auth, Collection, Environment, KV, RequestDraft, ResponseState, Tab } from '@/types/workspace'
+import type { HttpRequest } from '@/types/request'
+import type { Auth, Collection, Environment, Extracted, Extraction, KV, RequestDraft, ResponseState, Tab, TestResult } from '@/types/workspace'
+import { consoleLog } from './console-store'
 import { useMockStore } from './mock-store'
+import { useSettingsStore } from './settings-store'
 import { useRequestStore } from './request-store'
 import { toast } from './toast-store'
 
@@ -21,6 +25,8 @@ interface WorkspaceState {
   activeTabId: string | null
   /** Not persisted */
   responses: Record<string, ResponseState>
+  /** Persisted pointer to each tab's last response, so it can be restored from History after a reload */
+  lastResponses: Record<string, { requestId: string; tests: TestResult[]; extracted: Extracted[] }>
 
   // tabs
   openDraft: (draft: RequestDraft, collectionId?: string) => string
@@ -71,6 +77,75 @@ export function requestContext(s: Pick<WorkspaceState, 'environments' | 'activeE
   return { vars: { ...collectionVars(col), ...activeVars(s) }, auth: col?.auth }
 }
 
+export interface RunOutcome {
+  request?: HttpRequest
+  error?: string
+  errorKind?: 'variables'
+  tests: TestResult[]
+  extracted: Extracted[]
+  warnings: string[]
+}
+
+/**
+ * The single place a request is actually executed: resolves variables/auth, sends (or mocks), logs to History and
+ * the Console, evaluates assertions and saves extracted variables. Used by Send and by the Collection Runner.
+ */
+export async function runDraft(d: RequestDraft, collectionId: string | undefined, opts: { signal?: AbortSignal; extraVars?: Record<string, string> } = {}): Promise<RunOutcome> {
+  const st = useWorkspaceStore.getState()
+  const ctx = requestContext(st, collectionId)
+  const vars = { ...ctx.vars, ...opts.extraVars }
+  const envName = st.environments.find((e) => e.id === st.activeEnvId)?.name
+  const label = `${d.method} ${d.url || '(no URL)'}`
+
+  const urlProblem = explainUrlVariables(d.url, vars, envName)
+  if (urlProblem) {
+    consoleLog({ level: 'error', title: `${label} — not sent`, detail: urlProblem })
+    return { error: urlProblem, errorKind: 'variables', tests: [], extracted: [], warnings: [] }
+  }
+  const texts = [d.url, d.body, ...(d.multipart ?? []).map((m) => m.key + m.value), ...d.form.map((f) => f.key + f.value), ...d.headers.filter((h) => h.enabled).map((h) => h.key + h.value), d.auth.token, d.auth.keyValue, d.auth.username, d.auth.password]
+  const missing = unresolvedVars(texts.join('\n'), vars)
+  const warnings = missing.length ? [`Unresolved variable${missing.length > 1 ? 's' : ''}: ${missing.map((m) => `{{${m}}}`).join(', ')} — select an environment that defines ${missing.length > 1 ? 'them' : 'it'}`] : []
+  if (warnings.length) consoleLog({ level: 'warn', title: warnings[0] })
+
+  try {
+    const request = await executeRequest(buildResolved(d, vars, ctx.auth), useMockStore.getState().rules, opts.signal, { sendCookies: useSettingsStore.getState().sendCookies })
+    useRequestStore.getState().addMany([request])
+    const tests = evaluateAssertions(d.tests ?? [], request, vars)
+    const extracted = applyExtractions(d.extract ?? [], request, collectionId)
+    consoleLog({ level: 'request', title: `${request.method} ${request.url}`, request, tests, extracted })
+    return { request, tests, extracted, warnings }
+  } catch (e) {
+    const cancelled = e instanceof DOMException && e.name === 'AbortError'
+    const error = cancelled ? 'Request cancelled.' : e instanceof SendError ? e.message : 'Unexpected error while sending the request.'
+    consoleLog({ level: cancelled ? 'info' : 'error', title: `${label} — ${cancelled ? 'cancelled' : 'failed'}`, detail: error })
+    return { error, tests: [], extracted: [], warnings }
+  }
+}
+
+/** Writes extracted values into the active environment (or the collection's variables). */
+function applyExtractions(list: Extraction[], r: HttpRequest, collectionId?: string): Extracted[] {
+  const out: Extracted[] = []
+  for (const x of list.filter((e) => e.enabled && e.variable.trim())) {
+    const value = extractValue(x, r)
+    if (value === undefined) { out.push({ variable: x.variable, value: '', scope: x.scope, saved: false }); continue }
+    const st = useWorkspaceStore.getState()
+    const upsert = (vars: KV[] | undefined) => {
+      const rows = vars ?? []
+      return rows.some((v) => v.key === x.variable) ? rows.map((v) => (v.key === x.variable ? { ...v, value, enabled: true } : v)) : [...rows, kv(x.variable, value)]
+    }
+    let saved = false
+    if (x.scope === 'collection' && collectionId && st.collections.some((c) => c.id === collectionId)) {
+      st.updateCollection(collectionId, { variables: upsert(st.collections.find((c) => c.id === collectionId)?.variables) })
+      saved = true
+    } else if (st.activeEnvId) {
+      st.updateEnvironment(st.activeEnvId, { vars: upsert(st.environments.find((e) => e.id === st.activeEnvId)?.vars) })
+      saved = true
+    }
+    out.push({ variable: x.variable, value, scope: x.scope, saved })
+  }
+  return out
+}
+
 const initialCollections = defaultCollections()
 const initialEnvs = defaultEnvironments()
 const firstDraft = initialCollections[0].requests[0]
@@ -84,6 +159,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       tabs: [{ draft: firstDraft, collectionId: initialCollections[0].id, dirty: false }],
       activeTabId: firstDraft.id,
       responses: {},
+      lastResponses: {},
 
       openDraft: (draft, collectionId) => {
         const existing = get().tabs.find((t) => t.draft.id === draft.id)
@@ -102,9 +178,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           const i = s.tabs.findIndex((t) => t.draft.id === id)
           const tabs = s.tabs.filter((t) => t.draft.id !== id)
           const { [id]: _drop, ...responses } = s.responses
-          void _drop
+          const { [id]: _drop2, ...lastResponses } = s.lastResponses
+          void _drop; void _drop2
           const activeTabId = s.activeTabId === id ? (tabs[Math.min(i, tabs.length - 1)]?.draft.id ?? null) : s.activeTabId
-          return { tabs, activeTabId, responses }
+          return { tabs, activeTabId, responses, lastResponses }
         })
       },
       setActiveTab: (id) => set({ activeTabId: id }),
@@ -230,29 +307,17 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       send: async (tabId) => {
         const tab = get().tabs.find((t) => t.draft.id === tabId)
         if (!tab || get().responses[tabId]?.sending) return
-        const d = tab.draft
-        if (!d.url.trim()) { toast.error('Enter a URL first'); return }
-        const { vars, auth: inheritedAuth } = requestContext(get(), tab.collectionId)
-        const texts = [d.url, d.body, ...(d.multipart ?? []).map((m) => m.key + m.value), ...d.form.map((f) => f.key + f.value), ...d.headers.filter((h) => h.enabled).map((h) => h.key + h.value), d.auth.token, d.auth.keyValue, d.auth.username, d.auth.password]
-        const envName = get().environments.find((e) => e.id === get().activeEnvId)?.name
-        const urlProblem = explainUrlVariables(d.url, vars, envName)
-        if (urlProblem) {
-          set((s) => ({ responses: { ...s.responses, [tabId]: { sending: false, error: urlProblem, errorKind: 'variables' } } }))
-          return
-        }
-        const missing = unresolvedVars(texts.join('\n'), vars)
-        if (missing.length) toast.info(`Unresolved variable${missing.length > 1 ? 's' : ''}: ${missing.map((m) => `{{${m}}}`).join(', ')} — select an environment that defines ${missing.length > 1 ? 'them' : 'it'}`)
-
+        if (!tab.draft.url.trim()) { toast.error('Enter a URL first'); return }
         const ac = new AbortController()
         controllers.set(tabId, ac)
         set((s) => ({ responses: { ...s.responses, [tabId]: { sending: true } } }))
         try {
-          const request = await executeRequest(buildResolved(d, vars, inheritedAuth), useMockStore.getState().rules, ac.signal)
-          useRequestStore.getState().addMany([request])
-          set((s) => ({ responses: { ...s.responses, [tabId]: { sending: false, request } } }))
-        } catch (e) {
-          const cancelled = e instanceof DOMException && e.name === 'AbortError'
-          set((s) => ({ responses: { ...s.responses, [tabId]: { sending: false, error: cancelled ? 'Request cancelled.' : e instanceof SendError ? e.message : 'Unexpected error while sending the request.' } } }))
+          const out = await runDraft(tab.draft, tab.collectionId, { signal: ac.signal })
+          if (out.warnings.length) toast.info(out.warnings[0])
+          set((s) => ({
+            responses: { ...s.responses, [tabId]: { sending: false, request: out.request, error: out.error, errorKind: out.errorKind, tests: out.tests, extracted: out.extracted } },
+            lastResponses: out.request ? { ...s.lastResponses, [tabId]: { requestId: out.request.id, tests: out.tests, extracted: out.extracted } } : s.lastResponses,
+          }))
         } finally {
           controllers.delete(tabId)
         }
@@ -270,7 +335,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         st.tabs = (st.tabs ?? []).map((t) => ({ ...t, draft: fix(t.draft) }))
         return st as WorkspaceState
       },
-      partialize: (s) => ({ collections: s.collections, environments: s.environments, activeEnvId: s.activeEnvId, tabs: s.tabs, activeTabId: s.activeTabId }),
+      partialize: (s) => ({ collections: s.collections, environments: s.environments, activeEnvId: s.activeEnvId, tabs: s.tabs, activeTabId: s.activeTabId, lastResponses: s.lastResponses }),
     },
   ),
 )

@@ -36,9 +36,25 @@ export interface RequestDraft {
   auth: Auth
   /** Saved example responses */
   examples?: Example[]
+  /** Assertions evaluated after each send */
+  tests?: Assertion[]
+  /** Values saved into variables after each send */
+  extract?: Extraction[]
   /** Folder path inside the collection, e.g. ["Users", "Admin"] */
   folder?: string[]
 }
+
+export type AssertSource = 'status' | 'time' | 'size' | 'header' | 'body' | 'jsonpath'
+export type AssertOp = 'equals' | 'notEquals' | 'contains' | 'notContains' | 'exists' | 'notExists' | 'lt' | 'lte' | 'gt' | 'gte' | 'matches'
+
+/** A declarative check run against the response (Postman “Tests”, without scripting). */
+export interface Assertion { id: string; enabled: boolean; source: AssertSource; /** header name or JSONPath */ target: string; op: AssertOp; value: string }
+
+/** Copies a value out of the response into a variable (e.g. a token), for chaining requests. */
+export interface Extraction { id: string; enabled: boolean; source: 'jsonpath' | 'header' | 'status' | 'body'; target: string; variable: string; scope: 'environment' | 'collection' }
+
+export interface TestResult { id: string; label: string; passed: boolean; detail: string }
+export interface Extracted { variable: string; value: string; scope: 'environment' | 'collection'; saved: boolean }
 
 export interface Example { id: string; name: string; status: number; statusText: string; headers: { name: string; value: string }[]; body: string; savedAt: number }
 
@@ -64,6 +80,8 @@ export interface ResponseState {
   sending: boolean
   /** The completed exchange, in the same normalized shape the inspector uses */
   request?: HttpRequest
+  tests?: TestResult[]
+  extracted?: Extracted[]
   error?: string
   /** Set when the error is about variables, so the UI can offer to open the environment editor */
   errorKind?: 'variables'

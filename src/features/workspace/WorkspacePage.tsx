@@ -6,11 +6,13 @@ import { useElementWidth } from '@/hooks/use-element-width'
 import { useResizable } from '@/hooks/use-resizable'
 import { cn } from '@/lib/utils'
 import { useSettingsStore } from '@/stores/settings-store'
+import { useConsoleStore } from '@/stores/console-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import { RequestBuilder } from './RequestBuilder'
 import { ResponsePanel } from './ResponsePanel'
 import { SaveDialog } from './SaveDialog'
 import { Sidebar } from './Sidebar'
+import { ConsolePanel } from './ConsolePanel'
 import { TabsBar, tabTitle } from './TabsBar'
 import { UnsavedDialog } from './UnsavedDialog'
 
@@ -25,6 +27,9 @@ export function WorkspacePage() {
   // The user's choice, not the window width. Too narrow to split sideways → fall back to stacking.
   const layout = useSettingsStore((s) => s.responseLayout)
   const sideBySide = layout === 'right' && width >= 700
+  const consoleOpen = useConsoleStore((s) => s.open)
+  const setConsoleOpen = useConsoleStore((s) => s.setOpen)
+  const drawer = useResizable(240, 120, 600, 'y')
   const split = useResizable(340, 140, 800, sideBySide ? 'x' : 'y')
 
   const save = (id: string) => {
@@ -81,6 +86,12 @@ export function WorkspacePage() {
         ) : (
           <EmptyState icon={<Send className="h-5 w-5" />} title="No request open" description="Create a request or open one from a collection to get started."
             action={<Button variant="primary" onClick={newTab}><Plus className="h-3.5 w-3.5" />New request</Button>} />
+        )}
+        {consoleOpen && (
+          <>
+            <div role="separator" aria-orientation="horizontal" aria-label="Resize console" tabIndex={0} {...drawer.handleProps} className="relative z-10 h-px shrink-0 cursor-row-resize bg-border transition-colors hover:bg-primary focus-visible:bg-primary"><span className="absolute inset-x-0 -top-1.5 h-3" /></div>
+            <div className="shrink-0" style={{ height: drawer.size }}><ConsolePanel onClose={() => setConsoleOpen(false)} /></div>
+          </>
         )}
       </div>
       <SaveDialog tabId={saveFor} onClose={() => { setSaveFor(null); closeAfterSave.current = null }}

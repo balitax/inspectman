@@ -18,12 +18,12 @@ export function RequestFilterBar() {
   const shown = useVisibleRequests().length
   const input = useRef<HTMLInputElement>(null)
 
-  // "/" or Cmd/Ctrl+K focuses the search field from anywhere on the page.
+  // "/" focuses the search field from anywhere on the page (Ctrl/⌘ K is the command palette).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       const typing = t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable
-      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey) {
         e.preventDefault()
         input.current?.focus()
         input.current?.select()

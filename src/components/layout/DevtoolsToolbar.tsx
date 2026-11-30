@@ -1,4 +1,4 @@
-import { Ban, ExternalLink, Globe, Moon, RotateCw, Settings, Sun } from 'lucide-react'
+import { Ban, Command, ExternalLink, Globe, Moon, RotateCw, Settings, Sun } from 'lucide-react'
 import { reloadInspectedPage } from '@/adapters/chrome-source'
 import { Button, IconButton } from '@/components/ui/Button'
 import { useCapturedRequests } from '@/hooks/use-requests'
@@ -42,6 +42,7 @@ export function DevtoolsToolbar() {
       )}
       {!capturing && <span className="ml-2 rounded bg-warning/15 px-1.5 text-2xs font-medium text-warning">Paused</span>}
       <div className="ml-auto flex items-center gap-0.5">
+        <IconButton label="Command palette (Ctrl/⌘ K)" onClick={() => useUiStore.getState().setPalette(true)}><Command className="h-4 w-4" /></IconButton>
         <ExportMenu />
         <Button size="sm" variant="ghost" onClick={openApp} title="Open the full Inspectly app (API client)"><ExternalLink className="h-3.5 w-3.5" /><span className="hidden lg:inline">Open app</span></Button>
         <IconButton label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setSetting('theme', theme === 'dark' ? 'light' : 'dark')}>

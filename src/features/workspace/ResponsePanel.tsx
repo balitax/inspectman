@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, BookmarkPlus, Loader2, Send, Shuffle, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, BookmarkPlus, CheckCircle2, Loader2, XCircle, Send, Shuffle, Sparkles, Trash2 } from 'lucide-react'
 import { BodyViewer } from '@/components/json-viewer/BodyViewer'
 import { HeadersTab } from '@/components/request-detail/HeadersTab'
 import { TimingTab } from '@/components/request-detail/TimingTab'
@@ -20,7 +20,7 @@ import { uid } from '@/lib/utils'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { ResponseState } from '@/types/workspace'
 
-type View = 'body' | 'headers' | 'timing' | 'examples'
+type View = 'body' | 'headers' | 'timing' | 'tests' | 'examples'
 
 export function ResponsePanel({ tabId, state }: { tabId: string; state?: ResponseState }) {
   const [view, setView] = useState<View>('body')
@@ -65,11 +65,17 @@ export function ResponsePanel({ tabId, state }: { tabId: string; state?: Respons
     toast.success('Saved as example — save the request to keep it')
   }
   const ex = examples[Math.min(exIdx, examples.length - 1)]
+  const testResults = state?.tests ?? []
+  const extracted = state?.extracted ?? []
+  const hasTests = testResults.length > 0 || extracted.length > 0
+  const passedN = testResults.filter((t) => t.passed).length
+  const failed = passedN < testResults.length
 
   const tabs: TabDef<View>[] = [
     { id: 'body', label: 'Body' },
     { id: 'headers', label: 'Headers', badge: <span className="rounded bg-elevated px-1 text-2xs text-muted">{r.responseHeaders.length}</span> },
     { id: 'timing', label: 'Timing' },
+    ...(hasTests ? [{ id: 'tests' as const, label: 'Tests', badge: <span className={`rounded px-1 text-2xs ${failed ? 'bg-danger/15 text-danger' : 'bg-success/15 text-success'}`}>{passedN}/{testResults.length}</span> }] : []),
     ...(examples.length ? [{ id: 'examples' as const, label: 'Examples', badge: <span className="rounded bg-elevated px-1 text-2xs text-muted">{examples.length}</span> }] : []),
   ]
 
@@ -93,6 +99,38 @@ export function ResponsePanel({ tabId, state }: { tabId: string; state?: Respons
         {view === 'body' && <BodyViewer key={r.id} kind="response" text={r.responseBody} emptyTitle="No response body" emptyHint={`${r.status} ${r.statusText} — the server returned an empty body.`} />}
         {view === 'headers' && <HeadersTab r={r} />}
         {view === 'timing' && <TimingTab r={r} />}
+        {view === 'tests' && (
+          <div className="space-y-4 p-3">
+            {testResults.length > 0 && (
+              <section aria-label="Test results">
+                <p className={`mb-2 text-xs font-medium ${failed ? 'text-danger' : 'text-success'}`}>{failed ? `${testResults.length - passedN} of ${testResults.length} tests failed` : `All ${testResults.length} tests passed`}</p>
+                <ul className="divide-y divide-border/60 rounded-lg border border-border">
+                  {testResults.map((t) => (
+                    <li key={t.id} className="flex items-start gap-2 px-3 py-2 text-xs">
+                      {t.passed ? <CheckCircle2 className="mt-px h-4 w-4 shrink-0 text-success" /> : <XCircle className="mt-px h-4 w-4 shrink-0 text-danger" />}
+                      <span className="flex-1">{t.label}</span>
+                      {t.detail && <span className="text-muted">{t.detail}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {extracted.length > 0 && (
+              <section aria-label="Saved variables">
+                <p className="mb-2 text-xs font-medium">Variables</p>
+                <ul className="divide-y divide-border/60 rounded-lg border border-border">
+                  {extracted.map((x, i) => (
+                    <li key={i} className="flex items-center gap-2 px-3 py-2 text-xs">
+                      <span className="mono text-violet">{`{{${x.variable}}}`}</span>
+                      <span className="mono min-w-0 flex-1 truncate text-muted">{x.saved ? x.value : x.value === '' ? 'not found in response' : x.value}</span>
+                      <span className={x.saved ? 'text-success' : 'text-warning'}>{x.saved ? `saved to ${x.scope}` : x.value === '' ? 'skipped' : `not saved — no active ${x.scope === 'environment' ? 'environment' : 'collection'}`}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
         {view === 'examples' && ex && (
           <div className="flex h-full min-h-0 flex-col">
             <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5">

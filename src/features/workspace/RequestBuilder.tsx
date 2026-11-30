@@ -19,10 +19,11 @@ import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { HttpMethod } from '@/types/request'
 import type { BodyType, Tab } from '@/types/workspace'
 import { AuthEditor } from './AuthEditor'
+import { TestsEditor } from './TestsEditor'
 import { FormDataEditor } from './FormDataEditor'
 import { KeyValueEditor } from './KeyValueEditor'
 
-type Section = 'params' | 'headers' | 'body' | 'auth'
+type Section = 'params' | 'headers' | 'body' | 'auth' | 'tests'
 const METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 const HEADER_NAMES = ['Accept', 'Accept-Language', 'Authorization', 'Cache-Control', 'Content-Type', 'If-None-Match', 'Origin', 'X-API-Key', 'X-Request-ID']
 
@@ -47,6 +48,7 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
     { id: 'params', label: 'Params', badge: count(d.params.filter((p) => p.enabled && p.key).length) },
     { id: 'headers', label: 'Headers', badge: count(d.headers.filter((h) => h.enabled && h.key).length) },
     { id: 'body', label: 'Body', badge: d.bodyType !== 'none' ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="has body" /> : null },
+    { id: 'tests', label: 'Tests', badge: count((d.tests ?? []).filter((t) => t.enabled).length + (d.extract ?? []).filter((x) => x.enabled).length) },
     { id: 'auth', label: 'Auth', badge: d.auth.type !== 'none' && d.auth.type !== 'inherit' ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-label="auth configured" /> : null },
   ]
 
@@ -141,6 +143,7 @@ export function RequestBuilder({ tab, sending, onSend, onSave }: { tab: Tab; sen
             {d.bodyType === 'none' && <p className="text-xs text-muted">This request has no body.</p>}
           </div>
         )}
+        {section === 'tests' && <TestsEditor tests={d.tests ?? []} extract={d.extract ?? []} onTests={(tests) => patch({ tests })} onExtract={(extract) => patch({ extract })} />}
         {section === 'auth' && <div className="p-3"><AuthEditor auth={d.auth} allowInherit={!!tab.collectionId} onChange={(auth) => patch({ auth })} /></div>}
       </div>
       <CodeDialog open={codeOpen} onClose={() => setCodeOpen(false)} resolved={codeOpen ? safeResolve() : null} />

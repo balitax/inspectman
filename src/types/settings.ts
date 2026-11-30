@@ -17,6 +17,8 @@ export interface Settings {
   preserveLog: boolean
   /** Workspace: where the response panel sits relative to the request */
   responseLayout: 'bottom' | 'right'
+  /** Extension only: send the browser's cookies with Workspace requests */
+  sendCookies: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,4 +35,5 @@ export const DEFAULT_SETTINGS: Settings = {
   clearOnClose: false,
   preserveLog: false,
   responseLayout: 'bottom',
+  sendCookies: false,
 }

@@ -3,6 +3,7 @@ import { AiSettings } from './AiSettings'
 import { Tag } from '@/components/ui/Badges'
 import { Button } from '@/components/ui/Button'
 import { Segmented, Select, Switch } from '@/components/ui/Controls'
+import { cookiesAvailable } from '@/lib/cookies'
 import { APP_VERSION, DOCS_URL, GITHUB_URL, TAGLINE } from '@/lib/constants'
 import { useSettingsStore } from '@/stores/settings-store'
 import { toast } from '@/stores/toast-store'
@@ -57,6 +58,7 @@ export function SettingsPage() {
         <Section title="Request capture" description="Applied instantly to the History and Statistics pages.">
           {toggleRow('captureFetch', 'Capture Fetch requests', 'Hide or show fetch() calls in the request list.', 'Visual only')}
           {toggleRow('captureXhr', 'Capture XHR requests', 'Hide or show XMLHttpRequest calls in the request list.', 'Visual only')}
+          <Row title="Send browser cookies with requests" hint={cookiesAvailable ? 'Workspace requests include (and update) your browser’s cookies for the target site.' : 'Only available in the Chrome extension — web pages cannot send arbitrary cookies.'}><Switch label="Send browser cookies with requests" checked={s.sendCookies} disabled={!cookiesAvailable} onChange={(v) => s.set('sendCookies', v)} /></Row>
           {toggleRow('ignoreStatic', 'Ignore static resources', 'Hide scripts, fonts, images and other non-API requests.')}
           <Row title="Maximum request history" hint="Oldest requests beyond this limit are hidden.">
             <Select aria-label="Maximum request history" value={s.maxHistory} onChange={(e) => s.set('maxHistory', Number(e.target.value))}>
@@ -69,7 +71,7 @@ export function SettingsPage() {
           {toggleRow('maskAuthorization', 'Mask Authorization headers', 'Bearer tokens and API keys are replaced with ••••••••.')}
           {toggleRow('maskCookies', 'Mask Cookie headers', 'Cookie and Set-Cookie values are hidden.')}
           {toggleRow('maskSensitiveJson', 'Mask sensitive JSON fields', 'password, token, cvc, card number and similar fields in bodies.')}
-          {toggleRow('clearOnClose', 'Clear history on browser close', 'Will take effect once the Chrome extension is wired up.', 'Visual only')}
+          {toggleRow('clearOnClose', 'Clear history on reload / restart', 'Request history is kept across reloads by default. Turn this on to start empty every time.')}
         </Section>
 
         <AiSettings />

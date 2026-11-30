@@ -1,8 +1,9 @@
-import { PanelBottom, PanelLeft, PanelRight, Plus, X } from 'lucide-react'
+import { PanelBottom, PanelLeft, PanelRight, Plus, SquareTerminal, X } from 'lucide-react'
 import { METHOD_TEXT } from '@/components/ui/Badges'
 import { IconButton } from '@/components/ui/Button'
 import { titleOf } from '@/lib/client/folders'
 import { cn } from '@/lib/utils'
+import { useConsoleStore } from '@/stores/console-store'
 import { useSettingsStore } from '@/stores/settings-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { Tab } from '@/types/workspace'
@@ -15,6 +16,9 @@ export const tabTitle = (t: Tab) => {
 export function TabsBar({ onToggleSidebar, sidebarOpen, onRequestClose }: { onToggleSidebar: () => void; sidebarOpen: boolean; onRequestClose: (id: string) => void }) {
   const { tabs, activeTabId, setActiveTab, newTab } = useWorkspaceStore()
   const layout = useSettingsStore((s) => s.responseLayout)
+  const consoleOpen = useConsoleStore((s) => s.open)
+  const setConsoleOpen = useConsoleStore((s) => s.setOpen)
+  const consoleErrors = useConsoleStore((s) => s.entries.filter((e) => e.level === 'error').length)
   const setSetting = useSettingsStore((s) => s.set)
   return (
     <div className="flex shrink-0 items-center border-b border-border bg-surface">
@@ -38,6 +42,10 @@ export function TabsBar({ onToggleSidebar, sidebarOpen, onRequestClose }: { onTo
         })}
       </div>
       <IconButton label="New request" tipSide="left" className="mx-1" onClick={newTab}><Plus className="h-4 w-4" /></IconButton>
+      <span className="relative">
+        <IconButton label="Console" tipSide="left" className="mr-1" active={consoleOpen} onClick={() => setConsoleOpen(!consoleOpen)}><SquareTerminal className="h-4 w-4" /></IconButton>
+        {consoleErrors > 0 && <span className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-[14px] rounded-full bg-danger px-1 text-center text-[9px] font-semibold leading-[14px] text-white">{consoleErrors > 9 ? '9+' : consoleErrors}</span>}
+      </span>
       <IconButton label={layout === 'bottom' ? 'Show response on the right' : 'Show response below'} tipSide="left" className="mr-1" onClick={() => setSetting('responseLayout', layout === 'bottom' ? 'right' : 'bottom')}>
         {layout === 'bottom' ? <PanelRight className="h-4 w-4" /> : <PanelBottom className="h-4 w-4" />}
       </IconButton>

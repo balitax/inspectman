@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Braces, Check, ChevronRight, Copy, Download, FileCode2, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
+import { Braces, Check, PlayCircle, ChevronRight, Copy, Download, FileCode2, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
 import { MethodBadge, StatusBadge } from '@/components/ui/Badges'
 import { IconButton } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
@@ -19,6 +19,7 @@ import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { Collection, RequestDraft } from '@/types/workspace'
 import { CollectionDialog } from './CollectionDialog'
 import { ImportCurlDialog } from './ImportCurlDialog'
+import { RunnerDialog } from './RunnerDialog'
 
 const DND = 'application/x-inspectly-request'
 
@@ -74,7 +75,7 @@ function RequestRow({ r, collectionId, depth }: { r: RequestDraft; collectionId:
   )
 }
 
-function FolderRow({ node, collectionId, depth, forceOpen }: { node: FolderNode; collectionId: string; depth: number; forceOpen: boolean }) {
+function FolderRow({ node, collectionId, depth, forceOpen, onRun }: { node: FolderNode; collectionId: string; depth: number; forceOpen: boolean; onRun: RunHandler }) {
   const { addRequestTo, deleteFolder, renameFolder } = useWorkspaceStore()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -102,27 +103,30 @@ function FolderRow({ node, collectionId, depth, forceOpen }: { node: FolderNode;
           <span className="opacity-0 focus-within:opacity-100 group-hover:opacity-100">
             <More label={`Actions for folder ${node.name}`} items={[
               { label: 'Add request', icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => { setOpen(true); addRequestTo(collectionId, node.path) } },
+              { label: 'Run folder…', icon: <PlayCircle className="h-3.5 w-3.5" />, onSelect: () => onRun({ collectionId, folder: node.path }) },
               { label: 'Rename', icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => { setName(node.name); setEditing(true) } },
               { label: 'Delete folder', icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: () => deleteFolder(collectionId, node.path) },
             ]} />
           </span>
         )}
       </div>
-      {expanded && <ul><FolderTree node={node} collectionId={collectionId} depth={depth + 1} forceOpen={forceOpen} /></ul>}
+      {expanded && <ul><FolderTree node={node} collectionId={collectionId} depth={depth + 1} forceOpen={forceOpen} onRun={onRun} /></ul>}
     </li>
   )
 }
 
-function FolderTree({ node, collectionId, depth, forceOpen }: { node: FolderNode; collectionId: string; depth: number; forceOpen: boolean }) {
+type RunHandler = (t: { collectionId: string; folder?: string[] }) => void
+
+function FolderTree({ node, collectionId, depth, forceOpen, onRun }: { node: FolderNode; collectionId: string; depth: number; forceOpen: boolean; onRun: RunHandler }) {
   return (
     <>
-      {node.folders.map((f) => <FolderRow key={f.path.join('\u0000')} node={f} collectionId={collectionId} depth={depth} forceOpen={forceOpen} />)}
+      {node.folders.map((f) => <FolderRow key={f.path.join('\u0000')} node={f} collectionId={collectionId} depth={depth} forceOpen={forceOpen} onRun={onRun} />)}
       {node.requests.map((r) => <RequestRow key={r.id} r={r} collectionId={collectionId} depth={depth} />)}
     </>
   )
 }
 
-function CollectionRow({ c, q, onSettings }: { c: Collection; q: string; onSettings: (id: string) => void }) {
+function CollectionRow({ c, q, onSettings, onRun }: { c: Collection; q: string; onSettings: (id: string) => void; onRun: RunHandler }) {
   const { addRequestTo, deleteCollection, renameCollection } = useWorkspaceStore()
   const [open, setOpen] = useState(true)
   const [editing, setEditing] = useState(false)
@@ -149,6 +153,7 @@ function CollectionRow({ c, q, onSettings }: { c: Collection; q: string; onSetti
           <span className="opacity-0 focus-within:opacity-100 group-hover:opacity-100">
             <More label={`Actions for collection ${c.name}`} items={[
               { label: 'Add request', icon: <Plus className="h-3.5 w-3.5" />, onSelect: () => addRequestTo(c.id) },
+              { label: 'Run collection…', icon: <PlayCircle className="h-3.5 w-3.5" />, onSelect: () => onRun({ collectionId: c.id }) },
               { label: 'Settings (auth, variables)…', icon: <Settings2 className="h-3.5 w-3.5" />, onSelect: () => onSettings(c.id) },
               { label: 'Rename', icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => { setName(c.name); setEditing(true) } },
               { label: 'Export (Postman v2.1)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.postman_collection.json`, JSON.stringify(toPostmanCollection(c), null, 2), 'application/json'); toast.success(`Exported “${c.name}”`) } },
@@ -159,7 +164,7 @@ function CollectionRow({ c, q, onSettings }: { c: Collection; q: string; onSetti
       </div>
       {open && (
         <ul>
-          <FolderTree node={tree} collectionId={c.id} depth={0} forceOpen={q !== ''} />
+          <FolderTree node={tree} collectionId={c.id} depth={0} forceOpen={q !== ''} onRun={onRun} />
           {!reqs.length && <li className="py-1 pl-9 text-2xs text-muted">No requests — use ⋯ → Add request</li>}
         </ul>
       )}
@@ -176,6 +181,7 @@ export function Sidebar() {
   const [query, setQuery] = useState('')
   const [settingsFor, setSettingsFor] = useState<string | null>(null)
   const [curlOpen, setCurlOpen] = useState(false)
+  const [runTarget, setRunTarget] = useState<{ collectionId: string; folder?: string[] } | null>(null)
   const q = query.trim().toLowerCase()
 
   const recent = useMemo(() => [...history].reverse().filter((r) => !q || r.url.toLowerCase().includes(q)).slice(0, 100), [history, q])
@@ -212,7 +218,7 @@ export function Sidebar() {
       <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {view === 'collections' ? (
           <>
-            <ul>{collections.map((c) => <CollectionRow key={c.id} c={c} q={q} onSettings={setSettingsFor} />)}</ul>
+            <ul>{collections.map((c) => <CollectionRow key={c.id} c={c} q={q} onSettings={setSettingsFor} onRun={setRunTarget} />)}</ul>
             {!collections.length && <p className="px-3 py-6 text-center text-xs text-muted">No collections yet.</p>}
             <div className="mt-1 border-t border-border/60 pt-1">
               <button onClick={() => createCollection('New collection')} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg"><FolderPlus className="h-3.5 w-3.5" />New collection</button>
@@ -238,6 +244,7 @@ export function Sidebar() {
           <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-xs text-muted"><Inbox className="h-5 w-5" />Requests you send will appear here.</div>
         )}
       </div>
+      <RunnerDialog target={runTarget} onClose={() => setRunTarget(null)} />
       <CollectionDialog collectionId={settingsFor} onClose={() => setSettingsFor(null)} />
       <ImportCurlDialog open={curlOpen} onClose={() => setCurlOpen(false)} onImport={(d) => { openDraft(d); toast.success('Imported from cURL — send it, or save it to a collection') }} />
     </div>

@@ -25,7 +25,7 @@ npm run zip        # build and create inspectly-extension.zip (for the Chrome We
 
 ### Why the extension has no CORS limit
 
-The manifest requests `host_permissions: <all_urls>`, so requests sent from the Workspace are not blocked by CORS. With the `declarativeNetRequest` permission it can also set headers browsers normally forbid (`Cookie`, `Origin`, `Referer`, `User-Agent`). The same permission lets the AI Assistant reach any provider or a local Ollama server. If you publish it, justify `<all_urls>` in the store listing (an API client needs it).
+The manifest requests `host_permissions: <all_urls>` (and the `cookies` permission for the cookie manager), so requests sent from the Workspace are not blocked by CORS. With the `declarativeNetRequest` permission it can also set headers browsers normally forbid (`Cookie`, `Origin`, `Referer`, `User-Agent`). The same permission lets the AI Assistant reach any provider or a local Ollama server. If you publish it, justify `<all_urls>` in the store listing (an API client needs it).
 
 ## Features
 
@@ -36,6 +36,11 @@ The manifest requests `host_permissions: <all_urls>`, so requests sent from the 
 - **Code snippets** (`</>` Code button): cURL, JavaScript fetch / axios, Python requests, Go, PHP, Swift, Kotlin.
 - **Collections**: nested folders, drag & drop to move requests, rename, duplicate, collection-level auth + variables ("Inherit auth from collection"), save responses as **examples**.
 - **Response viewer**: tree / pretty / raw, text search with next/prev, JSONPath filter (`$.data[*].id`, `$..email`), download, headers, timing.
+- **Tests** (no scripting needed): per-request checks on status, time, size, header, body or a JSON value (`equals`, `contains`, regex, `<`/`>` …), shown in the response's *Tests* tab. **Save to variable** pulls a value (e.g. `$.accessToken`) into the environment/collection so the next request can use `{{token}}`.
+- **Collection Runner** (collection or folder ⋯ → *Run…*): runs requests in order with iterations, delay, stop-on-failure, per-request selection and an optional **CSV/JSON data file** (one iteration per row; columns become variables). Shows pass/fail per request and test, exports results as JSON.
+- **Console**: log of every send (resolved request, response, tests, saved variables, warnings, errors) in a resizable drawer under the Workspace.
+- **Cookie manager** (extension only): view/add/edit/delete real browser cookies per domain; optional *Send browser cookies with requests* setting.
+- **Command palette** (`Ctrl/⌘ K`): jump to pages, saved requests, history, environments, and actions.
 - **History**: every request you send is logged and can be inspected, filtered, sorted, exported (JSON / HAR), imported (HAR) and replayed.
 - **Statistics**: cards and charts derived from your history.
 - **Mocks**: rules that answer matching requests sent from the Workspace locally (no network call).

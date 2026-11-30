@@ -49,7 +49,7 @@ async function applyRestrictedHeaders(url: string, headers: Header[]): Promise<(
 }
 
 /** Performs a real fetch() — or, when an enabled mock rule matches, returns the mock locally without touching the network. */
-export async function executeRequest(req: Resolved, rules: MockRule[], signal?: AbortSignal): Promise<HttpRequest> {
+export async function executeRequest(req: Resolved, rules: MockRule[], signal?: AbortSignal, opts: { sendCookies?: boolean } = {}): Promise<HttpRequest> {
   let u: URL
   try { u = new URL(req.url) } catch { throw new SendError(`Invalid URL: ${req.url}`) }
   const startedAt = Date.now()
@@ -89,7 +89,7 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   const t0 = performance.now()
   let res: Response
   try {
-    res = await fetch(u.href, { method: req.method, headers, body: reqBody, signal, cache: 'no-store', credentials: 'omit' })
+    res = await fetch(u.href, { method: req.method, headers, body: reqBody, signal, cache: 'no-store', credentials: opts.sendCookies ? 'include' : 'omit' })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new SendError(isExtension
