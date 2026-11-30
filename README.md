@@ -8,7 +8,8 @@
 
 <p align="center">
   A fast, private API client and HTTP inspector for the browser: a Postman-style workspace,
-  a DevTools network-capture panel, mocks, sandboxed scripting and a bring-your-own-key AI assistant.<br />
+  a DevTools network-capture panel, mocks, sandboxed scripting, <strong>team collaboration through Git</strong>,
+  <strong>Swagger/OpenAPI docs</strong> and a bring-your-own-key AI assistant.<br />
   Runs as a <strong>Chrome extension</strong> or a <strong>web app</strong>. No account. No backend. Your data stays on your machine.
 </p>
 
@@ -35,6 +36,8 @@
 - [Screenshots](#screenshots)
 - [Getting started](#getting-started)
 - [Two ways to use the extension](#two-ways-to-use-the-extension)
+- [Team collaboration with Git](#team-collaboration-with-git)
+- [API documentation](#api-documentation)
 - [Scripting](#scripting)
 - [Import & export](#import--export)
 - [AI assistant (bring your own key)](#ai-assistant-bring-your-own-key)
@@ -53,7 +56,9 @@
 |---|---|
 | **Build and capture in one tool** | Compose requests like in Postman, or open DevTools and watch the real traffic of the page you are debugging, then replay or mock any request with one click. |
 | **Local-first** | Collections, environments, history and settings live in your browser (`localStorage` and IndexedDB). There is no server and nothing to sign in to. |
-| **Safe by design** | Scripts run in an isolated QuickJS VM with no network, DOM or timers. AI requests go straight from your browser to the provider you choose, with secrets masked first. |
+| **Team-ready without a server** | Share a collection through the Git host you already use (GitHub, GitLab, Gitea/Forgejo, Bitbucket). Every request is its own file, so edits merge cleanly and show up in normal reviews. |
+| **Docs for free** | Turn a collection into Markdown, an HTML page, or a Swagger/OpenAPI spec, generated from the requests, examples and descriptions you already have. |
+| **Safe by design** | Scripts run in an isolated QuickJS VM with no network, DOM or timers. Secrets never leave your machine when you sync or export. AI requests go straight from your browser to the provider you choose, with secrets masked first. |
 
 ## Features
 
@@ -64,9 +69,14 @@
 - **WebSocket** and **Server-Sent Events** clients: connect, send, filter and download message logs.
 - Collections with nested folders, drag and drop, duplicate and rename; collection-level auth, variables and scripts.
 - Environments, collection variables, globals and dynamic variables (`{{$guid}}`, `{{$timestamp}}`, `{{$randomEmail}}` ...).
+- **Descriptions** (Markdown) for requests, folders and collections.
 - Code snippets for cURL, JavaScript (`fetch`, `axios`), Python, Go, PHP, Swift and Kotlin.
-- Generate **API documentation** from a collection (Markdown or a self-contained HTML page), with secrets masked.
 - **Backup and restore** of your whole workspace, with optional credential redaction.
+
+**Collaborate and document**
+- **Sync with Git** (GitHub, GitLab, Gitea/Forgejo, Bitbucket; self-hosted supported): one-click, per-request three-way merge with conflict choices, secrets never pushed ([details](#team-collaboration-with-git)).
+- **Sync status in the sidebar**: in sync, unpushed changes, or new commits on the remote.
+- **API documentation**: Markdown, a self-contained HTML page, or a **Swagger/OpenAPI 3** spec (JSON, YAML or a Swagger UI page) ([details](#api-documentation)).
 
 **Test and automate**
 - Declarative **Tests** (status, time, size, header, body, JSON value) and **Save to variable** to chain requests, no scripting required.
@@ -89,6 +99,10 @@
 ## Screenshots
 
 <table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/git-sync.png" alt="Sync dialog showing changes to push, changes to pull and a conflict to resolve" /><br /><sub><b>Git sync.</b> Your changes, your teammates' changes and conflicts, resolved per request.</sub></td>
+    <td width="50%"><img src="docs/screenshots/swagger.png" alt="Generated Swagger UI page with an operation description" /><br /><sub><b>Swagger docs.</b> Generated from your collection, including descriptions.</sub></td>
+  </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/inspector.png" alt="Request inspector with a failed payment request selected" /><br /><sub><b>Inspector.</b> Live traffic, failed requests highlighted, response tree. This is the same view used in the DevTools panel.</sub></td>
     <td width="50%"><img src="docs/screenshots/statistics.png" alt="Statistics dashboard with charts" /><br /><sub><b>Statistics.</b> Status, method, latency and endpoint breakdowns derived from your history.</sub></td>
@@ -153,6 +167,7 @@ npm install
 | WebSocket handshake headers and auth | No (browser limitation; use a URL token or subprotocol) | Yes |
 | Cookie manager | No | Yes |
 | Scripts | Yes | Yes |
+| Git sync | Self-hosted servers must allow CORS | No CORS limit |
 
 The extension uses broad host permissions on purpose: an API client has to reach arbitrary hosts. See [Privacy & security](#privacy--security).
 
@@ -167,6 +182,96 @@ The two entry points have **different interfaces on purpose**.
 | Next step | Save, run, script, mock | **Open in app** sends a captured request to the Workspace to edit and re-send |
 
 Statistics, Mocks, Assistant and Settings are available in both. The panel follows DevTools' own light or dark theme when Theme is set to System.
+
+## Team collaboration with Git
+
+Share a collection with your team through a Git repository you already have, with no Inspectman server involved. Open the collection menu and choose **Sync with Git...**; pick a provider, enter the repository, branch, an optional folder and an access token, then press **Sync**.
+
+<p align="center">
+  <img src="docs/screenshots/git-sync.png" alt="Sync dialog: one change to push, one to pull and one conflict" width="560" />
+</p>
+
+**How a collection is stored.** Each request is its own file, so reviews and diffs show real changes and people editing different requests never conflict:
+
+```
+<repo>/
+  my-api/
+    inspectman.collection.json        # name, description, auth, variables, collection scripts
+    users/admin/get-user.request.json # one request per file
+  environments/prod.env.json          # variable names only
+```
+
+Output is deterministic (sorted keys, no random ids). **Secrets are never written**: tokens, passwords, API key values, OAuth secrets and tokens, and environment values stay on your machine.
+
+**One button: Sync.** Inspectman remembers what each file looked like at your last sync and compares it with both your copy and the repository:
+
+| Who changed the file | What Sync does |
+|---|---|
+| Only you | Pushes it |
+| Only a teammate | Pulls it into your collection |
+| Both of you, different requests | Does both |
+| Both of you, the *same* request | Asks you to *Keep mine* or *Take theirs* for that request |
+| New or deleted | Added or deleted on the other side |
+
+Everything you push goes up as **one commit** (you write the message), never a force push. Pulling keeps your local secrets, environment values and unsaved tabs.
+
+**Status in the sidebar.** Next to every synced collection: a green ✓ when it is in sync, an amber ↑ when you have changes that are not pushed, a blue ↓ when the remote branch has newer commits. Click it to open Sync. The remote is checked in the background (one request per repository, only while the tab is visible, every 5 minutes and when you return to the window); you can turn that off in the Sync dialog.
+
+<p align="center">
+  <img src="docs/screenshots/sync-badges.png" alt="Sidebar showing the unpushed-changes and remote-ahead badges on a collection" width="300" />
+</p>
+
+### Supported providers
+
+| Provider | Repository | Token | Self-hosted |
+|---|---|---|---|
+| GitHub | `owner/name` | Fine-grained PAT, *Contents: Read and write* | GitHub Enterprise Server (`/api/v3`) |
+| GitLab | `group/subgroup/project` | Token with `api` scope, Developer role or higher | gitlab.com or self-managed |
+| Gitea / Forgejo / Codeberg | `owner/name` | Token with `repository` write scope (Gitea 1.20+ for atomic commits) | Yes |
+| Bitbucket Cloud | `workspace/repo` | Repository access token, or username + app password | Cloud only |
+
+### Good to know
+
+- **Why one file per request, not one big file?** Two people editing different requests would otherwise always conflict, and Git diffs stay readable.
+- **Protected branches:** if the branch rejects the push, the server's reason is shown. Sync to another branch and open a pull/merge request from there.
+- **Race window:** GitHub enforces fast-forward on the server. The other providers are checked right before the commit, which leaves a very small window in which a simultaneous push could land in between. Nothing is ever force-pushed.
+- **Tokens** (one per provider) stay in this browser; switch off *Remember token* to keep them in memory only. Requests go straight to the Git host, never through an Inspectman server.
+- **Self-hosted servers** must allow CORS for the web app and use a certificate your browser trusts. The Chrome extension is not subject to CORS. Bitbucket's API may block browser origins, so use the extension for it.
+- **Verification status:** all four adapters are tested against in-memory servers that follow each provider's documentation (plus a local HTTP server for GitLab in a real browser). They have not yet been run against live servers; please report any differences you find.
+
+## API documentation
+
+Turn a collection into documentation from its menu. Everything is generated from what the collection already contains; secret values are never printed or exported.
+
+| Output | Menu item | Good for |
+|---|---|---|
+| Markdown | *Export docs (Markdown)* | READMEs, wikis, pull requests |
+| HTML page | *Export docs (HTML page)* | A self-contained page with a table of contents; works offline |
+| **Swagger page** | *Swagger / OpenAPI docs...* | A Swagger UI page you can share or host |
+| **OpenAPI 3 (JSON or YAML)** | *Swagger / OpenAPI docs...* | Importing into other tools, generating SDKs, contract tests, docs portals |
+
+**Write descriptions where you work.** Each request has a **Docs** tab, folders have *Add description...* in their menu, and the collection has a description field. They are Markdown, and they appear in all generated docs, in Postman exports and in Git sync.
+
+<p align="center">
+  <img src="docs/screenshots/docs-tab.png" alt="Request with a Docs tab containing a description" width="760" />
+</p>
+
+### Swagger / OpenAPI
+
+<p align="center">
+  <img src="docs/screenshots/openapi-dialog.png" alt="Swagger / OpenAPI docs dialog with format choices" width="460" />
+</p>
+
+- **Servers and paths** come from request URLs (`{{baseUrl}}` is resolved with the active environment, otherwise it becomes a server variable; `{{id}}` and `:id` in paths become path parameters).
+- **Parameters** come from query params and custom headers; **request bodies** from the body (JSON schemas are inferred, plus form-urlencoded and multipart with file fields).
+- **Responses** come from saved example responses (schema inferred), otherwise from `status equals N` assertions.
+- **Security** comes from collection and request auth (Bearer, Basic, Digest, API key, AWS SigV4, OAuth 2.0 flows). Folders become tags, and descriptions are carried over.
+- WebSocket requests are skipped, SSE becomes a `text/event-stream` GET, and duplicates or variable-laden JSON bodies are reported as notes in the dialog before you download.
+- The Swagger page embeds the spec and renders it with Swagger UI loaded from jsDelivr, so it needs internet access when opened.
+
+<p align="center">
+  <img src="docs/screenshots/swagger.png" alt="Generated Swagger UI page" width="760" />
+</p>
 
 ## Scripting
 
@@ -200,67 +305,14 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 | Format | Import | Export |
 |---|---|---|
 | cURL | Paste into the URL bar, or *Import cURL...* | Copy as cURL |
-| Postman Collection v2.0 / v2.1 | Yes, with folders, auth (incl. Digest, AWS, OAuth 2.0), variables and scripts | Yes (v2.1; WebSocket/SSE requests are skipped) |
+| Postman Collection v2.0 / v2.1 | Yes, with folders, descriptions, auth (incl. Digest, AWS, OAuth 2.0), variables and scripts | Yes (v2.1; WebSocket/SSE requests are skipped) |
 | Postman Environment | Yes | Yes |
-| OpenAPI 3 / Swagger 2 (JSON or YAML) | Yes | |
+| OpenAPI 3 / Swagger 2 (JSON or YAML) | Yes | Yes (OpenAPI 3.0, JSON or YAML) |
 | HAR 1.2 | Yes (History) | Yes (History) |
-| Collection documentation | | Markdown, HTML, **OpenAPI 3 (JSON/YAML), Swagger UI page** |
+| Collection documentation | | Markdown, HTML, Swagger page |
+| Git repository | Sync (pull) | Sync (push) |
 | Run results | | JSON |
 | Whole workspace backup | JSON (merge or replace) | JSON |
-
-### Swagger / OpenAPI docs from a collection
-
-Collection menu → *Swagger / OpenAPI docs...*, then choose a format: a ready-to-share **Swagger page** (HTML), or the raw **OpenAPI 3 spec** as JSON or YAML (for importing into other tools, generating SDKs, contract tests or a docs portal). The dialog also lists notes (skipped requests, duplicates) before you download. The spec is generated from what the collection already contains:
-
-- **Servers and paths** from request URLs (`{{baseUrl}}` is resolved with the active environment, otherwise it becomes a server variable; `{{id}}` and `:id` in paths become path parameters).
-- **Parameters** from query params and custom headers; **request bodies** (JSON schemas are inferred from the body, plus form-urlencoded and multipart with file fields).
-- **Responses** from saved example responses (schema inferred), otherwise from `status equals N` assertions.
-- **Security** from collection and request auth (Bearer, Basic, Digest, API key, AWS SigV4, OAuth 2.0 flows); folders become tags.
-- Secret values are never exported. WebSocket requests are skipped, SSE becomes a `text/event-stream` GET, and duplicates or variable-laden JSON bodies are reported as notes.
-- The HTML page embeds the spec and renders it with Swagger UI loaded from jsDelivr, so it needs internet access when opened.
-
-### Collections in Git
-
-*Sync with Git...* on a collection shares it with your team through a Git repository. Each request is stored as its own file, so reviews and diffs show real changes:
-
-```
-<repo>/
-  my-api/
-    inspectman.collection.json        # name, auth, variables, collection scripts
-    users/admin/get-user.request.json # one request per file
-  environments/prod.env.json          # variable names only
-```
-
-- Output is deterministic (sorted keys, no random ids), so diffs only show real changes.
-- **Secrets are never written**: tokens, passwords, API key values, OAuth secrets/tokens, and environment values stay local.
-
-**Sync with Git** (collection menu → *Sync with Git...*): pick a provider, enter the repository, branch, an optional folder and an access token.
-
-| Provider | Repository | Token | Self-hosted |
-|---|---|---|---|
-| GitHub | `owner/name` | Fine-grained PAT, *Contents: Read and write* | GitHub Enterprise Server (`/api/v3`) |
-| GitLab | `group/subgroup/project` | Token with `api` scope, Developer role or higher | gitlab.com or self-managed |
-| Gitea / Forgejo / Codeberg | `owner/name` | Token with `repository` write scope (Gitea 1.20+ for atomic commits) | Yes |
-| Bitbucket Cloud | `workspace/repo` | Repository access token, or username + app password | Cloud only |
-
-**One button: Sync.** Inspectman remembers what each file looked like at your last sync and compares it with both your copy and the repository:
-
-| Who changed the file | What Sync does |
-|---|---|
-| Only you | Pushes it |
-| Only a teammate | Pulls it into your collection |
-| Both of you, different requests | Does both. Each request is its own file, so these never conflict |
-| Both of you, the *same* request | Asks you to *Keep mine* or *Take theirs* for that request |
-| New or deleted | Added or deleted on the other side |
-
-- Everything you push goes up as **one commit** (you can write the message), never a force push. If the branch moves while you sync, nothing is overwritten and you just sync again.
-- Pulling keeps your local secrets, environment values and unsaved tabs.
-- **Status in the sidebar:** an amber ↑ next to a collection means you have changes that are not pushed yet; a blue ↓ means the remote branch has newer commits. Click either to open Sync. The remote is checked in the background (one request per repository, only while the tab is visible, every 5 minutes and when you return to the window). You can turn this off in the Sync dialog.
-- Why one file per request (not one big file)? Two people editing different requests would otherwise always conflict, and Git diffs and reviews stay readable.
-- On GitHub the fast-forward check is enforced by the server; on the other providers it is checked right before the commit, which leaves a very small race window.
-- Tokens (one per provider) stay in this browser; switch off *Remember token* to keep them in memory only. Requests go straight to the Git host, never through an Inspectman server.
-- Self-hosted servers must allow CORS for the web app and use a certificate your browser trusts. The Chrome extension is not subject to CORS. Bitbucket's API may block browser origins, so use the extension for it.
-- **Status:** all four adapters are tested against in-memory servers that follow each provider's documentation (plus a local HTTP server for GitLab in a real browser). They have not yet been run against live servers, so please report any differences you find.
 
 ## AI assistant (bring your own key)
 
@@ -281,8 +333,9 @@ Use it to explain a request, diagnose a failure, generate a mock rule or TypeScr
 
 ## Privacy & security
 
-- **Local-first.** Collections, environments, mocks, settings and history are stored in your browser. History keeps the 200 most recent requests with bodies truncated at 100 KB; DevTools captures are never persisted.
+- **Local-first.** Collections, environments, mocks, settings and history are stored in your browser. The only network calls Inspectman makes on its own are the ones you ask for: your requests, your AI provider, and (if you use Git sync) your Git host. History keeps the 200 most recent requests with bodies truncated at 100 KB; DevTools captures are never persisted.
 - **API keys** are stored in `localStorage` unencrypted unless you turn off *Remember API keys* (then they live in memory only). OAuth tokens are stored with the request or collection they belong to.
+- **Git sync** never sends secrets: auth tokens, passwords, API key values, OAuth secrets/tokens and environment values are left out of every commit, and a pull keeps your local copies. Your Git access token is stored in this browser only (one per provider), or in memory if you turn off *Remember token*.
 - **Backups** exclude credentials (tokens, passwords, secret variables) unless you opt in, and never contain AI API keys. Generated documentation never prints secrets.
 - **Sandboxed scripts.** No direct network access from inside the VM (only the logged `pm.sendRequest`); imported scripts are off until you enable them.
 - **Masking.** Authorization and Cookie headers and sensitive JSON fields can be masked in the UI; AI context is always masked.
@@ -310,18 +363,21 @@ Use it to explain a request, diagnose a failure, generate a mock rule or TypeScr
 src/
   adapters/     request-source.ts, chrome-source.ts   the seam between the UI and wherever requests come from
   components/   layout, navigation, request-list, request-detail, json-viewer, charts, dialogs, ui
-  features/     workspace, requests (history), statistics, mocks, assistant, settings
-  stores/       Zustand stores: workspace, request (history), realtime, mock, settings, ai, console, ui, toast
+  features/     workspace (incl. Git sync, API docs and description dialogs), requests (history), statistics, mocks, assistant, settings
+  stores/       Zustand stores: workspace, request (history), realtime, mock, settings, ai, console, git, sync-status, ui, toast
+  hooks/        theme, variables, sync status and background remote watch
   lib/
-    client/     build, send, runner, assertions, codegen, docs, curl/postman/openapi import, postman export
+    client/     build, send, runner, assertions, codegen, docs, curl/postman/openapi import, postman and openapi export
+    git/        file format, three-way sync, status, and one adapter per Git host (providers/)
     auth/       digest, AWS SigV4, OAuth 2.0 (PKCE), MD5
     realtime/   Server-Sent Events parser
     script/     QuickJS engine and the guest runtime that implements pm.*
     ai/         providers and context building
   extension/    background service worker, DevTools page
-  types/  data/  hooks/
+  types/  data/
 tests/          Vitest suites (mirrors src/)
-scripts/        check-dist.mjs — sanity checks for the built extension
+e2e/            Puppeteer browser tests against the production build
+scripts/        check-dist.mjs: sanity checks for the built extension
 .github/        CI, release workflow, issue and PR templates
 ```
 
@@ -329,6 +385,7 @@ Design notes:
 
 - The UI consumes one normalized `HttpRequest` model. Data sources (mock data, Chrome DevTools HAR, replayed sends) implement the `RequestSource` interface, so no UI component imports Chrome APIs.
 - `runDraft` in `stores/workspace-store.ts` is the single execution path for Send and the Runner: pre-request script, variable and auth resolution, request (or mock), History and Console logging, assertions, saved variables, test script.
+- Git sync is split in three layers: `lib/git/format.ts` (deterministic collection ⇄ files, secret redaction), `lib/git/sync.ts` (three-way plan and merge, independent of any provider) and `lib/git/providers/*` (a small interface with GitHub, GitLab, Gitea and Bitbucket adapters). Adding a host means adding one adapter.
 - The app tab and the DevTools panel are separate JS contexts. Settings, mocks and AI config re-sync through `storage` events; `lib/bridge.ts` hands requests from the panel to the app.
 - `vite.config.ts` builds the app, the DevTools page and the service worker in one pass. Chrome refuses extensions containing files whose names start with `_`, so chunk names are sanitized there.
 - Internal storage keys (`inspectly:*`, the `inspectly` IndexedDB) keep the original product name on purpose so data saved before the rename is still found.
@@ -345,18 +402,26 @@ npx vite build && npm run check:dist
 npx vite build && npm run test:e2e   # real-browser tests (needs Chrome/Chromium; set CHROME_PATH if not auto-detected)
 ```
 
-**Tests** (`tests/`) run in Node with no browser and cover the logic that matters most: variable resolution, request building, cURL / Postman / OpenAPI import and export, code generation, assertions, JSONPath, OAuth 2.0 / Digest / AWS SigV4 (against the RFC and AWS reference vectors), the `pm.*` script engine (including `pm.sendRequest`, bundled libraries, timeouts and isolation), the request pipeline and Collection Runner, backup and restore, persistence, and WebSocket / SSE against real local servers.
+**Tests** (`tests/`) run in Node with no browser and cover the logic that matters most: variable resolution, request building, cURL / Postman / OpenAPI import and export, code generation, assertions, JSONPath, OAuth 2.0 / Digest / AWS SigV4 (against the RFC and AWS reference vectors), the `pm.*` script engine (including `pm.sendRequest`, bundled libraries, timeouts and isolation), the request pipeline and Collection Runner, backup and restore, persistence, and WebSocket / SSE against real local servers, and the Git layer (file format round-trips, three-way sync between two simulated users, status badges and the GitHub, GitLab, Gitea and Bitbucket adapters against in-memory servers).
 
 **End-to-end tests** (`e2e/`) drive the production build in a real Chrome/Chromium with Puppeteer: sending a request, undefined-variable messaging, persistence across reload, the script sandbox stopping an infinite loop, docs/OpenAPI export with downloads, and the full Git sync flow (upload, local-change and remote-change badges, pull) against an in-memory GitLab. They run in CI as a separate job. They do not load the extension itself (service worker and DevTools panel are not covered).
 
 **`npm run check:dist`** verifies the built extension: no files starting with `_` (Chrome refuses to load them), the CSP needed for the script sandbox, an unchanged permission set, only local resources in the HTML entry points, and that the script worker and library chunks were emitted.
 
-**CI** (`.github/workflows/ci.yml`) runs typecheck, tests, build and `check:dist` on Node 20.19 and 22, and uploads the packaged extension as an artifact. **Releases:** push a tag such as `v0.2.0` and `.github/workflows/release.yml` builds the extension and attaches the zip to a GitHub release.
+**CI** (`.github/workflows/ci.yml`) runs typecheck, tests, build and `check:dist` on Node 20.19 and 22, the browser end-to-end tests, and uploads the packaged extension as an artifact. **Releases:** push a tag such as `v0.2.0` and `.github/workflows/release.yml` builds the extension and attaches the zip to a GitHub release.
 
 ## Roadmap
 
-Done recently: automated tests and CI · `pm.sendRequest`, lodash/CryptoJS/moment and a Worker-based script engine · OAuth 2.0, Digest and AWS Signature v4 · WebSocket and Server-Sent Events · workspace backup/restore · request timeouts · generated API docs.
+Done recently: Git sync for teams (GitHub, GitLab, Gitea/Forgejo, Bitbucket) with sidebar status · Swagger/OpenAPI generator · descriptions for requests, folders and collections · browser end-to-end tests in CI · `pm.sendRequest`, lodash/CryptoJS/moment and a Worker-based script engine · OAuth 2.0, Digest and AWS Signature v4 · WebSocket and Server-Sent Events · workspace backup/restore.
 
+Planned, roughly in this order:
+
+- [ ] GraphQL requests (query and variables editors, schema introspection)
+- [ ] Compare two responses (diff)
+- [ ] Import HAR and Insomnia exports as collections
+- [ ] Richer mocks (match on body/header, delays, response sequences)
+- [ ] Try Git sync against more live servers; OAuth sign-in for Git hosts instead of access tokens
+- [ ] Chrome Web Store listing
 - [ ] gRPC-Web (native gRPC is not possible from a browser)
 - [ ] Hawk and NTLM auth
 
