@@ -21,6 +21,7 @@ import { useRequestStore } from '@/stores/request-store'
 import { useWorkspaceStore } from '@/stores/workspace-store'
 import type { Collection, RequestDraft } from '@/types/workspace'
 import { CollectionDialog } from './CollectionDialog'
+import { GitSyncDialog } from './GitSyncDialog'
 import { ImportCurlDialog } from './ImportCurlDialog'
 import { RunnerDialog } from './RunnerDialog'
 
@@ -145,7 +146,7 @@ async function exportToFolder(c: Collection) {
   }
 }
 
-function CollectionRow({ c, q, onSettings, onRun }: { c: Collection; q: string; onSettings: (id: string) => void; onRun: RunHandler }) {
+function CollectionRow({ c, q, onSettings, onRun, onSync }: { c: Collection; q: string; onSettings: (id: string) => void; onRun: RunHandler; onSync: (id: string) => void }) {
   const { addRequestTo, deleteCollection, renameCollection } = useWorkspaceStore()
   const [open, setOpen] = useState(true)
   const [editing, setEditing] = useState(false)
@@ -180,6 +181,7 @@ function CollectionRow({ c, q, onSettings, onRun }: { c: Collection; q: string; 
               { label: 'Export docs (Markdown)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.md`, collectionToMarkdown(c), 'text/markdown'); toast.success(`Documentation exported for “${c.name}”`) } },
               { label: 'Export docs (HTML page)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.html`, collectionToHtml(c), 'text/html'); toast.success(`Documentation exported for “${c.name}”`) } },
               { label: 'Export (Postman v2.1)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.postman_collection.json`, JSON.stringify(toPostmanCollection(c), null, 2), 'application/json'); toast.success(`Exported “${c.name}”`) } },
+              { label: 'Sync with GitHub…', icon: <GitBranch className="h-3.5 w-3.5" />, onSelect: () => onSync(c.id) },
               { label: 'Export to folder (Git)…', icon: <GitBranch className="h-3.5 w-3.5" />, onSelect: () => void exportToFolder(c) },
               { label: 'Delete collection', icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: () => deleteCollection(c.id) },
             ]} />
@@ -204,6 +206,7 @@ export function Sidebar() {
   const [view, setView] = useState<'collections' | 'history'>('collections')
   const [query, setQuery] = useState('')
   const [settingsFor, setSettingsFor] = useState<string | null>(null)
+  const [syncFor, setSyncFor] = useState<string | null>(null)
   const [curlOpen, setCurlOpen] = useState(false)
   const [runTarget, setRunTarget] = useState<{ collectionId: string; folder?: string[] } | null>(null)
   const q = query.trim().toLowerCase()
@@ -255,7 +258,7 @@ export function Sidebar() {
       <div className="min-h-0 flex-1 overflow-y-auto py-1">
         {view === 'collections' ? (
           <>
-            <ul>{collections.map((c) => <CollectionRow key={c.id} c={c} q={q} onSettings={setSettingsFor} onRun={setRunTarget} />)}</ul>
+            <ul>{collections.map((c) => <CollectionRow key={c.id} c={c} q={q} onSettings={setSettingsFor} onRun={setRunTarget} onSync={setSyncFor} />)}</ul>
             {!collections.length && <p className="px-3 py-6 text-center text-xs text-muted">No collections yet.</p>}
             <div className="mt-1 border-t border-border/60 pt-1">
               <button onClick={() => createCollection('New collection')} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg"><FolderPlus className="h-3.5 w-3.5" />New collection</button>
@@ -284,6 +287,7 @@ export function Sidebar() {
         )}
       </div>
       <RunnerDialog target={runTarget} onClose={() => setRunTarget(null)} />
+      <GitSyncDialog collectionId={syncFor} onClose={() => setSyncFor(null)} />
       <CollectionDialog collectionId={settingsFor} onClose={() => setSettingsFor(null)} />
       <ImportCurlDialog open={curlOpen} onClose={() => setCurlOpen(false)} onImport={(d) => { openDraft(d); toast.success('Imported from cURL — send it, or save it to a collection') }} />
     </div>

@@ -224,8 +224,15 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 - Output is deterministic (sorted keys, no random ids), and only changed files are rewritten.
 - **Secrets are never written**: tokens, passwords, API key values, OAuth secrets/tokens, and environment values stay local.
 - *Import from folder* matches by id: an existing collection is updated in place, keeping your local secrets, environment values and unsaved tabs.
-- Use your normal Git workflow (`git add`, commit, push, pull) on the folder. Built-in push/pull is planned.
+- Use your normal Git workflow on the folder, or sync directly with GitHub (below).
 - Needs a Chromium browser for the folder picker. Import also works in other browsers through a fallback.
+
+**Sync with GitHub** (collection menu → *Sync with GitHub...*): enter `owner/name`, branch, an optional folder, and a fine-grained token with *Contents: Read and write* on that repo. *Compare* lists added/different/removed files, then:
+
+- **Push** creates a single commit on the branch (fast-forward only, never a force push). Only that collection's folder (and environments, if enabled) is touched.
+- **Pull** replaces local requests with the repo's version, keeping your local secrets, environment values and unsaved tabs.
+- If the branch has commits you haven't pulled, the dialog warns you; pushing anyway adds a commit on top, so nothing is lost from history.
+- The token is stored only in this browser (switch off *Remember token* to keep it in memory). Requests go straight to `api.github.com`.
 
 ## AI assistant (bring your own key)
 

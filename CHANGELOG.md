@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Added
 - Collections as files: *Export to folder (Git)* / *Import from folder (Git)* with one file per request, deterministic output, secrets excluded and local secrets kept on re-import.
+- Sync a collection with a GitHub repository: compare, pull, and push as a single fast-forward commit (fine-grained token, secrets never pushed).
 
 ## [0.1.0] - 2026-11-30
 
