@@ -11,8 +11,8 @@ export const tabTitle = (t: Tab) => {
   try { return new URL(t.draft.url.replace(/\{\{[^}]+\}\}/g, 'x')).pathname || 'Untitled request' } catch { return t.draft.url || 'Untitled request' }
 }
 
-export function TabsBar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () => void; sidebarOpen: boolean }) {
-  const { tabs, activeTabId, setActiveTab, closeTab, newTab } = useWorkspaceStore()
+export function TabsBar({ onToggleSidebar, sidebarOpen, onRequestClose }: { onToggleSidebar: () => void; sidebarOpen: boolean; onRequestClose: (id: string) => void }) {
+  const { tabs, activeTabId, setActiveTab, newTab } = useWorkspaceStore()
   return (
     <div className="flex shrink-0 items-center border-b border-border bg-surface">
       <IconButton label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} className="mx-1" onClick={onToggleSidebar} active={sidebarOpen}><PanelLeft className="h-4 w-4" /></IconButton>
@@ -28,7 +28,7 @@ export function TabsBar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () 
               </button>
               <span className="relative mx-1 flex h-5 w-5 shrink-0 items-center justify-center">
                 {t.dirty && <span className="absolute h-1.5 w-1.5 rounded-full bg-warning group-hover:hidden" aria-label="Unsaved changes" />}
-                <button onClick={() => closeTab(t.draft.id)} aria-label={`Close ${tabTitle(t)}`} className={cn('flex h-5 w-5 items-center justify-center rounded text-muted hover:bg-border hover:text-fg', t.dirty ? 'invisible group-hover:visible' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}><X className="h-3 w-3" /></button>
+                <button onClick={() => onRequestClose(t.draft.id)} aria-label={`Close ${tabTitle(t)}`} className={cn('flex h-5 w-5 items-center justify-center rounded text-muted hover:bg-border hover:text-fg', t.dirty ? 'invisible group-hover:visible' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}><X className="h-3 w-3" /></button>
               </span>
             </div>
           )

@@ -43,3 +43,14 @@ export function watchInspectedHost(cb: (host: string) => void): () => void {
   chrome.devtools.network.onNavigated.addListener(read)
   return () => chrome.devtools.network.onNavigated.removeListener(read)
 }
+
+/** Calls `cb` whenever the inspected tab navigates to a new page. */
+export function watchNavigation(cb: () => void): () => void {
+  chrome.devtools.network.onNavigated.addListener(cb)
+  return () => chrome.devtools.network.onNavigated.removeListener(cb)
+}
+
+export const reloadInspectedPage = () => chrome.devtools.inspectedWindow.reload({})
+
+/** DevTools' own theme, so the panel blends in. */
+export const devtoolsThemeIsDark = () => chrome.devtools.panels.themeName === 'dark'

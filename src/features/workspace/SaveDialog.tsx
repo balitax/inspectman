@@ -7,7 +7,7 @@ import { tabTitle } from './TabsBar'
 
 const NEW = '__new__'
 
-function Form({ tabId, onDone }: { tabId: string; onDone: () => void }) {
+function Form({ tabId, onDone, onSaved }: { tabId: string; onDone: () => void; onSaved?: () => void }) {
   const { tabs, collections, saveTab, createCollection } = useWorkspaceStore()
   const tab = tabs.find((t) => t.draft.id === tabId)
   const [name, setName] = useState(tab?.draft.name || (tab ? tabTitle(tab) : ''))
@@ -18,6 +18,7 @@ function Form({ tabId, onDone }: { tabId: string; onDone: () => void }) {
     e.preventDefault()
     const id = col === NEW ? createCollection(newName.trim() || 'My collection').id : col
     saveTab(tabId, id, name.trim() || 'Untitled request')
+    onSaved?.()
     onDone()
   }
   return (
@@ -34,11 +35,11 @@ function Form({ tabId, onDone }: { tabId: string; onDone: () => void }) {
   )
 }
 
-export function SaveDialog({ tabId, onClose }: { tabId: string | null; onClose: () => void }) {
+export function SaveDialog({ tabId, onClose, onSaved }: { tabId: string | null; onClose: () => void; onSaved?: () => void }) {
   return (
     <Dialog open={tabId !== null} onClose={onClose} title="Save request" className="w-[min(440px,calc(100vw-24px))]"
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="save-form">Save</Button></>}>
-      {tabId && <Form tabId={tabId} onDone={onClose} />}
+      {tabId && <Form tabId={tabId} onDone={onClose} onSaved={onSaved} />}
     </Dialog>
   )
 }

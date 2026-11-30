@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, Loader2, Send, Sparkles } from 'lucide-react'
+import { AlertTriangle, Loader2, Send, Shuffle, Sparkles } from 'lucide-react'
 import { BodyViewer } from '@/components/json-viewer/BodyViewer'
 import { HeadersTab } from '@/components/request-detail/HeadersTab'
 import { TimingTab } from '@/components/request-detail/TimingTab'
@@ -9,6 +9,7 @@ import { CopyButton } from '@/components/ui/CopyButton'
 import { EmptyState } from '@/components/ui/States'
 import { Tabs, type TabDef } from '@/components/ui/Tabs'
 import { toCurl } from '@/lib/curl'
+import { ruleFromRequest } from '@/lib/mock-from-request'
 import { formatBytes, formatDuration } from '@/lib/formatting'
 import { useAiStore } from '@/stores/ai-store'
 import { isExtension } from '@/lib/env'
@@ -25,6 +26,7 @@ export function ResponsePanel({ tabId, state }: { tabId: string; state?: Respons
   const select = useRequestStore((s) => s.select)
   const go = useUiStore((s) => s.go)
   const setEnvDialog = useUiStore((s) => s.setEnvDialog)
+  const startMockFrom = useUiStore((s) => s.startMockFrom)
   const setContextKind = useAiStore((s) => s.setContextKind)
 
   if (state?.sending)
@@ -64,6 +66,7 @@ export function ResponsePanel({ tabId, state }: { tabId: string; state?: Respons
           <span className="text-muted">Time <span className="mono text-fg">{formatDuration(r.duration)}</span></span>
           <span className="text-muted">Size <span className="mono text-fg">{formatBytes(r.size)}</span></span>
           <Button size="sm" variant="ghost" onClick={() => { select(r.id); setContextKind('request'); go('assistant') }} title="Ask the AI assistant about this response"><Sparkles className="h-3.5 w-3.5" />Ask AI</Button>
+          {!r.mockedBy && <Button size="sm" variant="ghost" onClick={() => startMockFrom(ruleFromRequest(r))} title="Create a mock rule that returns this response"><Shuffle className="h-3.5 w-3.5" />Mock this</Button>}
           <CopyButton text={toCurl(r)} label="Copy as cURL (the request that was sent)" toast="cURL command copied" icon="curl" />
           {r.responseBody && <CopyButton text={r.responseBody} label="Copy response body" toast="Response copied" />}
         </div>

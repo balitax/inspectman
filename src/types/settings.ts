@@ -13,6 +13,8 @@ export interface Settings {
   maskCookies: boolean
   maskSensitiveJson: boolean
   clearOnClose: boolean
+  /** DevTools panel: keep captured requests across page navigations */
+  preserveLog: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,4 +29,5 @@ export const DEFAULT_SETTINGS: Settings = {
   maskCookies: true,
   maskSensitiveJson: false,
   clearOnClose: false,
+  preserveLog: false,
 }

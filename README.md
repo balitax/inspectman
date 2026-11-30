@@ -18,9 +18,9 @@ npm run zip        # build and create inspectly-extension.zip (for the Chrome We
 
 1. `npm run build`
 2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and choose the `dist/` folder.
-3. Two ways to use it:
-   - **Click the Inspectly toolbar icon** → opens the full app (Workspace, History, Statistics, Mocks, Assistant) in a tab.
-   - **Open DevTools (F12) on any page → "Inspectly" panel** → captures that page's real Fetch/XHR traffic live into History, where you can inspect it, ask the AI about it, replay it in the Workspace or mock it.
+3. Two ways to use it, with **different UIs on purpose**:
+   - **Toolbar icon → full app** (API-client mode, like Postman): Workspace with request tabs, collections, environments, Postman import, plus History, Statistics, Mocks and Assistant.
+   - **DevTools (F12) → "Inspectly" panel** (capture mode, like the Network panel): no Workspace. Toolbar has **Record/Stop**, **Clear**, **Reload page** and **Preserve log**; the log fills live with the inspected tab's Fetch/XHR traffic (a navigation starts a fresh log unless Preserve log is on). Click a request to inspect headers, payload, response and timing, copy as cURL, **Mock this response**, **Ask AI**, or **Open in app** to send it to the full app's Workspace for editing and re-sending. Statistics, Mocks, Assistant and Settings are available as secondary tabs, and the panel follows DevTools' own theme when Theme is set to System.
 4. After changing code, rebuild and press the reload icon on the extension card.
 
 ### Why the extension has no CORS limit
@@ -63,6 +63,8 @@ src/
 - `src/extension/background.ts` — MV3 service worker; opens/focuses the app tab on icon click.
 - `src/extension/devtools.ts` + `devtools.html` — registers the DevTools panel (`index.html?mode=devtools`).
 - `lib/client/send.ts` — real `fetch`, plus `declarativeNetRequest` session rules for restricted headers.
+- `lib/bridge.ts` — hands a request from the DevTools panel to the app tab (localStorage inbox + service-worker message).
+- `components/layout/DevtoolsToolbar.tsx` — capture-mode toolbar; `Toolbar.tsx` is the app one.
 - `lib/sync.ts` — the tab and the DevTools panel are separate JS contexts; settings, mocks and AI config re-sync through `localStorage` events. Request history is in memory per context.
 
 No UI component imports Chrome APIs directly.

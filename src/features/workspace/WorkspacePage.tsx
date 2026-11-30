@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, Send } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/States'
@@ -10,13 +10,16 @@ import { RequestBuilder } from './RequestBuilder'
 import { ResponsePanel } from './ResponsePanel'
 import { SaveDialog } from './SaveDialog'
 import { Sidebar } from './Sidebar'
-import { TabsBar } from './TabsBar'
+import { TabsBar, tabTitle } from './TabsBar'
+import { UnsavedDialog } from './UnsavedDialog'
 
 export function WorkspacePage() {
-  const { tabs, activeTabId, responses, send, newTab, saveTab } = useWorkspaceStore()
+  const { tabs, activeTabId, responses, send, newTab, saveTab, closeTab } = useWorkspaceStore()
   const tab = tabs.find((t) => t.draft.id === activeTabId)
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 900)
   const [saveFor, setSaveFor] = useState<string | null>(null)
+  const [closing, setClosing] = useState<string | null>(null)
+  const closeAfterSave = useRef<string | null>(null)
   const [areaRef, width] = useElementWidth<HTMLDivElement>()
   const sideBySide = width >= 1100
   const split = useResizable(340, 140, 800, sideBySide ? 'x' : 'y')
@@ -25,6 +28,21 @@ export function WorkspacePage() {
     const t = useWorkspaceStore.getState().tabs.find((x) => x.draft.id === id)
     if (t?.collectionId && useWorkspaceStore.getState().collections.some((c) => c.id === t.collectionId)) saveTab(id, t.collectionId)
     else setSaveFor(id)
+  }
+
+  // Closing a tab with unsaved edits asks first (Save / Don't save / Cancel), like Postman.
+  const requestClose = (id: string) => {
+    if (useWorkspaceStore.getState().tabs.find((t) => t.draft.id === id)?.dirty) setClosing(id)
+    else closeTab(id)
+  }
+  const closingTab = tabs.find((t) => t.draft.id === closing)
+  const saveAndClose = () => {
+    const id = closing
+    setClosing(null)
+    if (!id) return
+    const t = useWorkspaceStore.getState().tabs.find((x) => x.draft.id === id)
+    if (t?.collectionId && useWorkspaceStore.getState().collections.some((c) => c.id === t.collectionId)) { saveTab(id, t.collectionId); closeTab(id) }
+    else { closeAfterSave.current = id; setSaveFor(id) } // not in a collection yet: pick one, then close
   }
 
   useEffect(() => {
@@ -43,7 +61,7 @@ export function WorkspacePage() {
     <div className="flex h-full min-h-0">
       {sidebarOpen && <aside aria-label="Collections and history" className="w-[250px] shrink-0 border-r border-border"><Sidebar /></aside>}
       <div className="flex min-w-0 flex-1 flex-col">
-        <TabsBar sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((o) => !o)} />
+        <TabsBar sidebarOpen={sidebarOpen} onToggleSidebar={() => setSidebarOpen((o) => !o)} onRequestClose={requestClose} />
         {tab ? (
           <div ref={areaRef} className={cn('flex min-h-0 flex-1', sideBySide ? 'flex-row' : 'flex-col')}>
             <section aria-label="Request" className="min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -62,7 +80,10 @@ export function WorkspacePage() {
             action={<Button variant="primary" onClick={newTab}><Plus className="h-3.5 w-3.5" />New request</Button>} />
         )}
       </div>
-      <SaveDialog tabId={saveFor} onClose={() => setSaveFor(null)} />
+      <SaveDialog tabId={saveFor} onClose={() => { setSaveFor(null); closeAfterSave.current = null }}
+        onSaved={() => { if (closeAfterSave.current) closeTab(closeAfterSave.current) }} />
+      <UnsavedDialog title={closingTab ? tabTitle(closingTab) : null} onSave={saveAndClose}
+        onDiscard={() => { if (closing) closeTab(closing); setClosing(null) }} onCancel={() => setClosing(null)} />
     </div>
   )
 }

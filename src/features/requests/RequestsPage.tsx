@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 import { useRequestStore } from '@/stores/request-store'
 import { createMockRequests } from '@/data/mock-requests'
 import { toast } from '@/stores/toast-store'
+import { reloadInspectedPage } from '@/adapters/chrome-source'
+import { isDevtools } from '@/lib/env'
 
 function LoadingRows() {
   return (
@@ -32,6 +34,7 @@ export function RequestsPage() {
   const captured = useCapturedRequests()
   const filtering = useIsFiltering()
   const selected = useSelectedRequest()
+  const capturing = useRequestStore((s) => s.capturing)
 
   const [areaRef, width] = useElementWidth<HTMLDivElement>()
   const stacked = width > 0 && width < 860
@@ -51,6 +54,11 @@ export function RequestsPage() {
     if (loadState === 'error') return <ErrorState message={loadError} onRetry={() => load()} />
     if (captured.length === 0)
       return (
+        isDevtools ? (
+          <EmptyState icon={<Radio className="h-5 w-5" />} title={capturing ? 'Recording network activity…' : 'Capturing is paused'}
+            description={capturing ? 'Use the page, or reload it to capture the requests it makes on load. Fetch/XHR calls appear here live.' : 'Press the record button in the toolbar to resume capturing.'}
+            action={<Button variant="primary" onClick={reloadInspectedPage}>Reload page</Button>} />
+        ) :
         <EmptyState icon={<Inbox className="h-5 w-5" />} title="No requests yet"
           description="Requests you send from the Workspace are logged here. You can also load demo traffic to explore the inspector."
           action={<Button variant="primary" onClick={() => { addMany(createMockRequests()); toast.info('Loaded demo traffic (fictional ShopWave API)') }}><Radio className="h-3.5 w-3.5" />Load demo traffic</Button>} />

@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { useCapturedRequests } from '@/hooks/use-requests'
 import { statusTextFor } from '@/data/mock-requests'
 import { ruleMatches } from '@/lib/match'
+import { ruleFromRequest } from '@/lib/mock-from-request'
 import { tryParseJson } from '@/lib/formatting'
 import type { MockRule, MockRuleInput } from '@/types/mock'
 import type { Header } from '@/types/request'
@@ -15,8 +16,8 @@ const EMPTY: MockRuleInput = { name: '', method: 'GET', urlPattern: '', status: 
 
 interface Errors { name?: string; urlPattern?: string; body?: string; headers?: string }
 
-function RuleForm({ rule, onSave }: { rule?: MockRule; onSave: (v: MockRuleInput) => void }) {
-  const [v, setV] = useState<MockRuleInput>(rule ? { name: rule.name, method: rule.method, urlPattern: rule.urlPattern, status: rule.status, enabled: rule.enabled, headers: rule.headers, body: rule.body } : EMPTY)
+function RuleForm({ rule, initial, onSave }: { rule?: MockRule; initial?: MockRuleInput; onSave: (v: MockRuleInput) => void }) {
+  const [v, setV] = useState<MockRuleInput>(initial && !rule ? initial : rule ? { name: rule.name, method: rule.method, urlPattern: rule.urlPattern, status: rule.status, enabled: rule.enabled, headers: rule.headers, body: rule.body } : EMPTY)
   const [errors, setErrors] = useState<Errors>({})
   const captured = useCapturedRequests()
   const patch = <K extends keyof MockRuleInput>(k: K, val: MockRuleInput[K]) => setV((s) => ({ ...s, [k]: val }))
@@ -32,7 +33,8 @@ function RuleForm({ rule, onSave }: { rule?: MockRule; onSave: (v: MockRuleInput
     const next: Errors = {}
     if (!v.name.trim()) next.name = 'Give the rule a name.'
     if (!v.urlPattern.trim()) next.urlPattern = 'A URL pattern is required, e.g. /api/v1/users*'
-    if (v.body.trim() && !tryParseJson(v.body).ok) next.body = 'Response body is not valid JSON.'
+    const ct = v.headers.find((h) => h.name.toLowerCase() === 'content-type')?.value ?? 'application/json'
+    if (ct.includes('json') && v.body.trim() && !tryParseJson(v.body).ok) next.body = 'Response body is not valid JSON (change Content-Type to save other formats).'
     if (v.headers.some((h) => !h.name.trim() && h.value.trim())) next.headers = 'Header names cannot be empty.'
     setErrors(next)
     if (Object.keys(next).length) return
@@ -47,6 +49,14 @@ function RuleForm({ rule, onSave }: { rule?: MockRule; onSave: (v: MockRuleInput
 
   return (
     <form id="mock-rule-form" onSubmit={submit} noValidate className="space-y-4">
+      {!rule && captured.length > 0 && (
+        <Field label="Start from a request" hint="Copies method, URL, status, headers and body from a request in your history.">{(id) => (
+          <Select id={id} className="w-full" value="" onChange={(e) => { const r = captured.find((x) => x.id === e.target.value); if (r) { setV(ruleFromRequest(r)); setErrors({}) } }}>
+            <option value="">Choose a request…</option>
+            {[...captured].reverse().map((r) => <option key={r.id} value={r.id}>{r.method} {r.path.split('?')[0]} · {r.status}</option>)}
+          </Select>
+        )}</Field>
+      )}
       <Field label="Rule name" error={errors.name}>{(id) => <Input id={id} autoFocus value={v.name} onChange={(e) => patch('name', e.target.value)} placeholder="e.g. Orders — empty list" aria-invalid={!!errors.name} />}</Field>
       <div className="grid gap-4 sm:grid-cols-[130px_1fr]">
         <Field label="Method">{(id) => (
@@ -94,12 +104,12 @@ function RuleForm({ rule, onSave }: { rule?: MockRule; onSave: (v: MockRuleInput
   )
 }
 
-export function MockRuleDialog({ open, rule, onClose, onSave }: { open: boolean; rule?: MockRule; onClose: () => void; onSave: (v: MockRuleInput) => void }) {
+export function MockRuleDialog({ open, rule, initial, onClose, onSave }: { open: boolean; rule?: MockRule; initial?: MockRuleInput; onClose: () => void; onSave: (v: MockRuleInput) => void }) {
   return (
     <Dialog open={open} onClose={onClose} title={rule ? 'Edit mock rule' : 'New mock rule'}
       description="When enabled, matching requests sent from the Workspace get this response locally."
       footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" type="submit" form="mock-rule-form">{rule ? 'Save changes' : 'Create rule'}</Button></>}>
-      <RuleForm key={rule?.id ?? 'new'} rule={rule} onSave={onSave} />
+      <RuleForm key={rule?.id ?? `new-${initial?.name ?? ''}`} rule={rule} initial={initial} onSave={onSave} />
     </Dialog>
   )
 }

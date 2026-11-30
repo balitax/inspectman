@@ -11,5 +11,6 @@ async function openApp() {
   }
 }
 
+chrome.runtime.onMessage.addListener((msg) => { if (msg?.type === 'open-app') void openApp() })
 chrome.action.onClicked.addListener(() => void openApp())
 chrome.runtime.onInstalled.addListener((d) => { if (d.reason === 'install') void openApp() })

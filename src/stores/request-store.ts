@@ -11,6 +11,9 @@ interface RequestState {
   loadState: 'loading' | 'ready' | 'error'
   loadError?: string
   selectedId: string | null
+  /** DevTools panel: false = paused, new traffic is ignored */
+  capturing: boolean
+  toggleCapturing: () => void
   filters: RequestFilters
   sort: { key: SortKey; dir: SortDir }
 
@@ -27,6 +30,8 @@ export const useRequestStore = create<RequestState>((set, get) => ({
   requests: [],
   loadState: 'ready',
   selectedId: null,
+  capturing: true,
+  toggleCapturing: () => set((s) => ({ capturing: !s.capturing })),
   filters: DEFAULT_FILTERS,
   sort: { key: 'startedAt', dir: 'asc' },
 
