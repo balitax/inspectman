@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ExternalLink, Loader2, Plug, ShieldAlert } from 'lucide-react'
+import { ExternalLink, Loader2, Plug, RefreshCw, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Switch } from '@/components/ui/Controls'
-import { PROVIDERS, providerMeta } from '@/lib/ai/providers'
+import { listModels, PROVIDERS, providerMeta } from '@/lib/ai/providers'
 import { useAiStore } from '@/stores/ai-store'
 import { toast } from '@/stores/toast-store'
 import type { ProviderId } from '@/types/ai'
@@ -19,8 +19,20 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
 export function AiSettings() {
   const { provider, configs, rememberKeys, setProvider, setConfig, setRememberKeys, testConnection } = useAiStore()
   const [testing, setTesting] = useState(false)
+  const [loadingModels, setLoadingModels] = useState(false)
+  const [fetched, setFetched] = useState<Partial<Record<ProviderId, string[]>>>({})
   const meta = providerMeta(provider)
   const cfg = configs[provider]
+
+  const loadModels = async () => {
+    setLoadingModels(true)
+    try {
+      const list = await listModels(provider, cfg)
+      setFetched((f) => ({ ...f, [provider]: list }))
+      toast.success(`Loaded ${list.length} models from ${meta.label}`)
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not load models') }
+    finally { setLoadingModels(false) }
+  }
 
   const test = async () => {
     setTesting(true)
@@ -53,11 +65,21 @@ export function AiSettings() {
             {meta.keyUrl && <a href={meta.keyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary hover:underline">Get key<ExternalLink className="h-3 w-3" /></a>}
           </div>
         </Row>
-        <Row title="Model" hint="Pick a suggestion or type any model id.">
-          <>
-            <Input aria-label="Model" list={`models-${provider}`} className="w-64 font-mono text-xs" value={cfg.model} onChange={(e) => setConfig(provider, { model: e.target.value })} placeholder={meta.defaultModel} />
-            <datalist id={`models-${provider}`}>{meta.models.map((m) => <option key={m} value={m} />)}</datalist>
-          </>
+        <Row title="Model" hint="Model lists change often — check the provider’s docs, or load the live list with your key.">
+          <div className="flex flex-col items-start gap-1.5">
+            <div className="flex items-center gap-2">
+              <Input aria-label="Model" list={`models-${provider}`} className="w-64 font-mono text-xs" value={cfg.model} onChange={(e) => setConfig(provider, { model: e.target.value })} placeholder={meta.defaultModel} />
+              <Button size="sm" onClick={loadModels} disabled={loadingModels || (meta.needsKey && !cfg.apiKey.trim())} title="Fetch the models available to your key">
+                {loadingModels ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}Load models
+              </Button>
+            </div>
+            <datalist id={`models-${provider}`}>{(fetched[provider] ?? meta.models).map((m) => <option key={m} value={m} />)}</datalist>
+            <div className="flex items-center gap-3 text-xs">
+              {fetched[provider] && <span className="text-success">{fetched[provider]!.length} models loaded — click the field to pick</span>}
+              <a href={meta.modelsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">{provider === 'custom' ? 'Ollama model library' : 'Browse models'}<ExternalLink className="h-3 w-3" /></a>
+              {meta.limitsUrl && <a href={meta.limitsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">Rate limits<ExternalLink className="h-3 w-3" /></a>}
+            </div>
+          </div>
         </Row>
         <Row title="Remember API keys on this device" hint={rememberKeys ? 'Stored unencrypted in this browser’s localStorage.' : 'Kept in memory only — you’ll re-enter keys after reloading.'}>
           <Switch label="Remember API keys" checked={rememberKeys} onChange={setRememberKeys} />
