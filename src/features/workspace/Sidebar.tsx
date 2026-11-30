@@ -16,7 +16,8 @@ import { download } from '@/lib/export'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 import { useRequestStore } from '@/stores/request-store'
-import { useWorkspaceStore } from '@/stores/workspace-store'
+import { requestContext, useWorkspaceStore } from '@/stores/workspace-store'
+import { collectionToOpenApi, toJson, toSwaggerHtml, toYaml } from '@/lib/client/openapi-export'
 import type { Collection, RequestDraft } from '@/types/workspace'
 import { CollectionDialog } from './CollectionDialog'
 import { GitSyncDialog } from './GitSyncDialog'
@@ -128,6 +129,20 @@ function FolderTree({ node, collectionId, depth, forceOpen, onRun }: { node: Fol
   )
 }
 
+const fileBase = (name: string) => name.replace(/[^\w.-]+/g, '_')
+
+/** OpenAPI 3 / Swagger UI export. Uses the active environment to resolve {{baseUrl}}-style servers. */
+function exportOpenApi(c: Collection, kind: 'json' | 'yaml' | 'html') {
+  const { vars } = requestContext(useWorkspaceStore.getState(), c.id)
+  const { spec, warnings } = collectionToOpenApi(c, { vars })
+  const n = Object.values(spec.paths as Record<string, object>).reduce((a, p) => a + Object.keys(p).length, 0)
+  if (!n) { toast.error(warnings[0] ?? 'Nothing to document in this collection.'); return }
+  if (kind === 'json') download(`${fileBase(c.name)}.openapi.json`, toJson(spec), 'application/json')
+  else if (kind === 'yaml') download(`${fileBase(c.name)}.openapi.yaml`, toYaml(spec), 'application/yaml')
+  else download(`${fileBase(c.name)}.swagger.html`, toSwaggerHtml(spec), 'text/html')
+  toast.success(`${kind === 'html' ? 'Swagger UI page' : 'OpenAPI 3'} exported — ${n} operation${n === 1 ? '' : 's'}${warnings.length ? ` · ${warnings.length} note${warnings.length === 1 ? '' : 's'}: ${warnings[0]}` : ''}`)
+}
+
 function CollectionRow({ c, q, onSettings, onRun, onSync }: { c: Collection; q: string; onSettings: (id: string) => void; onRun: RunHandler; onSync: (id: string) => void }) {
   const { addRequestTo, deleteCollection, renameCollection } = useWorkspaceStore()
   const [open, setOpen] = useState(true)
@@ -162,6 +177,9 @@ function CollectionRow({ c, q, onSettings, onRun, onSync }: { c: Collection; q: 
               { label: 'Rename', icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => { setName(c.name); setEditing(true) } },
               { label: 'Export docs (Markdown)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.md`, collectionToMarkdown(c), 'text/markdown'); toast.success(`Documentation exported for “${c.name}”`) } },
               { label: 'Export docs (HTML page)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.html`, collectionToHtml(c), 'text/html'); toast.success(`Documentation exported for “${c.name}”`) } },
+              { label: 'Swagger / OpenAPI docs (HTML)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => exportOpenApi(c, 'html') },
+              { label: 'Export OpenAPI 3 (JSON)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => exportOpenApi(c, 'json') },
+              { label: 'Export OpenAPI 3 (YAML)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => exportOpenApi(c, 'yaml') },
               { label: 'Export (Postman v2.1)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.postman_collection.json`, JSON.stringify(toPostmanCollection(c), null, 2), 'application/json'); toast.success(`Exported “${c.name}”`) } },
               { label: 'Sync with Git (GitHub, GitLab…)…', icon: <GitBranch className="h-3.5 w-3.5" />, onSelect: () => onSync(c.id) },
               { label: 'Delete collection', icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: () => deleteCollection(c.id) },

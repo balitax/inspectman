@@ -204,9 +204,20 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 | Postman Environment | Yes | Yes |
 | OpenAPI 3 / Swagger 2 (JSON or YAML) | Yes | |
 | HAR 1.2 | Yes (History) | Yes (History) |
-| Collection documentation | | Markdown, HTML |
+| Collection documentation | | Markdown, HTML, **OpenAPI 3 (JSON/YAML), Swagger UI page** |
 | Run results | | JSON |
 | Whole workspace backup | JSON (merge or replace) | JSON |
+
+### Swagger / OpenAPI docs from a collection
+
+Collection menu → *Swagger / OpenAPI docs (HTML)*, *Export OpenAPI 3 (JSON)* or *(YAML)*. The spec is generated from what the collection already contains:
+
+- **Servers and paths** from request URLs (`{{baseUrl}}` is resolved with the active environment, otherwise it becomes a server variable; `{{id}}` and `:id` in paths become path parameters).
+- **Parameters** from query params and custom headers; **request bodies** (JSON schemas are inferred from the body, plus form-urlencoded and multipart with file fields).
+- **Responses** from saved example responses (schema inferred), otherwise from `status equals N` assertions.
+- **Security** from collection and request auth (Bearer, Basic, Digest, API key, AWS SigV4, OAuth 2.0 flows); folders become tags.
+- Secret values are never exported. WebSocket requests are skipped, SSE becomes a `text/event-stream` GET, and duplicates or variable-laden JSON bodies are reported as notes.
+- The HTML page embeds the spec and renders it with Swagger UI loaded from jsDelivr, so it needs internet access when opened.
 
 ### Collections in Git
 

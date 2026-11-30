@@ -9,6 +9,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 - Git hosts: a rejected push (protected branch, permissions) was reported as “branch changed”; the server's reason is now shown.
 
 ### Added
+- Swagger / OpenAPI docs generator: export a collection as OpenAPI 3.0 (JSON or YAML) or a self-contained Swagger UI page.
 - Collections stored as one deterministic file per request (the format behind Git sync), with secrets excluded.
 - Sync a collection with Git: compare, pull and push as a single commit on GitHub (incl. Enterprise), GitLab (gitlab.com and self-managed), Gitea/Forgejo and Bitbucket Cloud. Secrets are never pushed.
 - One-click **Sync**: a per-file three-way comparison (yours / teammates' / last sync) pushes your changes, pulls theirs, and only asks you to choose when both of you changed the same request.
