@@ -36,6 +36,25 @@ jobs:
       - name: Check the extension build
         run: npm run check:dist
 
+  e2e:
+    name: End-to-end (browser)
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - name: Browser version
+        run: google-chrome --version
+      - name: End-to-end tests
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npm run test:e2e
+
   extension:
     name: Package extension
     needs: verify

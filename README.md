@@ -339,12 +339,15 @@ Stack: React 19, TypeScript (strict), Vite, Tailwind CSS, Zustand, Recharts, Luc
 
 ```bash
 npm run typecheck     # TypeScript (the tests are type-checked too)
-npm test              # Vitest: ~180 tests (see below)
+npm test              # Vitest: ~300 unit tests (see below)
 npm run test:watch
 npx vite build && npm run check:dist
+npx vite build && npm run test:e2e   # real-browser tests (needs Chrome/Chromium; set CHROME_PATH if not auto-detected)
 ```
 
 **Tests** (`tests/`) run in Node with no browser and cover the logic that matters most: variable resolution, request building, cURL / Postman / OpenAPI import and export, code generation, assertions, JSONPath, OAuth 2.0 / Digest / AWS SigV4 (against the RFC and AWS reference vectors), the `pm.*` script engine (including `pm.sendRequest`, bundled libraries, timeouts and isolation), the request pipeline and Collection Runner, backup and restore, persistence, and WebSocket / SSE against real local servers.
+
+**End-to-end tests** (`e2e/`) drive the production build in a real Chrome/Chromium with Puppeteer: sending a request, undefined-variable messaging, persistence across reload, the script sandbox stopping an infinite loop, docs/OpenAPI export with downloads, and the full Git sync flow (upload, local-change and remote-change badges, pull) against an in-memory GitLab. They run in CI as a separate job. They do not load the extension itself (service worker and DevTools panel are not covered).
 
 **`npm run check:dist`** verifies the built extension: no files starting with `_` (Chrome refuses to load them), the CSP needed for the script sandbox, an unchanged permission set, only local resources in the HTML entry points, and that the script worker and library chunks were emitted.
 
