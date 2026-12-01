@@ -1,9 +1,13 @@
 name: Landing page
 
-# Publishes ./site to GitHub Pages. Run it manually after enabling
-# Settings → Pages → Source: "GitHub Actions". (It is not triggered by pushes so that it never
-# fails on a repository where Pages is not enabled yet.)
+# Publishes ./site to GitHub Pages whenever the page changes on main, or on demand
+# (Actions → Landing page → Run workflow). Pages is set to the "GitHub Actions" source.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
