@@ -1,0 +1,182 @@
+import { invoke } from '@tauri-apps/api/core'
+import { fetch as pluginFetch } from '@tauri-apps/plugin-http'
+import WebSocket from '@tauri-apps/plugin-websocket'
+import { runScripts, type ScriptContext } from '@/lib/script/engine'
+
+/**
+ * Phase-0 checks, run inside the real Tauri webview (WKWebView on macOS, WebView2 on Windows).
+ * The result is handed to Rust (`report`), which writes it to a file and exits, so the run needs no human.
+ */
+
+const HTTP = 'http://127.0.0.1:47123'
+const WS = 'ws://127.0.0.1:47124'
+
+interface Check { name: string; ok: boolean; detail: unknown }
+const checks: Check[] = []
+const out = document.getElementById('out')!
+const trace = (msg: string) => { void invoke('trace', { msg: `${new Date().toISOString().slice(11, 23)} ${msg}` }).catch(() => undefined) }
+window.addEventListener('error', (e) => trace(`window.onerror: ${e.message}`))
+window.addEventListener('unhandledrejection', (e) => trace(`unhandledrejection: ${String(e.reason)}`))
+trace('page script started')
+const log = (c: Check) => { checks.push(c); out.textContent += `${c.ok ? 'PASS' : 'FAIL'}  ${c.name}  ${typeof c.detail === 'string' ? c.detail : JSON.stringify(c.detail)}\n` }
+
+async function check(name: string, fn: () => Promise<{ ok: boolean; detail?: unknown } | void>) {
+  trace(`> ${name}`)
+  try {
+    const r = await Promise.race([fn(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('check did not finish within 45 s')), 45_000))])
+    log({ name, ok: r ? r.ok : true, detail: r?.detail ?? '' })
+    trace(`< ${name} ${r && !r.ok ? 'FAIL' : 'ok'}`)
+  } catch (e) {
+    log({ name, ok: false, detail: `threw: ${e instanceof Error ? e.message : String(e)}` })
+  }
+}
+const timeout = <T,>(p: Promise<T>, ms: number, what: string) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`timeout after ${ms} ms: ${what}`)), ms))])
+
+const ctx = (): ScriptContext => ({
+  event: 'test', environment: {}, collectionVariables: {}, globals: {}, iterationData: {},
+  request: { method: 'GET', url: 'http://x.test', headers: [], body: { mode: 'raw', raw: '' }, name: 'r', id: 'r1' },
+  response: { code: 200, status: 'OK', headers: [], body: '{}', responseTime: 1, size: 2 },
+  info: { iteration: 0, iterationCount: 1 },
+})
+
+async function main() {
+  // ---- environment (informational) -------------------------------------------------------------------------------
+  await check('env', async () => ({
+    ok: true,
+    detail: {
+      userAgent: navigator.userAgent, origin: location.origin, secureContext: isSecureContext,
+      worker: typeof Worker, wasm: typeof WebAssembly, indexedDB: typeof indexedDB,
+      css: Object.fromEntries([['color-mix', 'color: color-mix(in srgb, red, blue)'], ['has', 'selector(:has(a))'], ['dvh', 'height: 100dvh'], ['text-wrap', 'text-wrap: balance'], ['container', 'container-type: inline-size']].map(([k, v]) => [k, v.startsWith('selector') ? CSS.supports(v) : CSS.supports(v.split(':')[0], v.split(':').slice(1).join(':').trim())])),
+    },
+  }))
+
+  await check('secure-context-and-crypto-subtle', async () => {
+    if (!isSecureContext || !crypto?.subtle) return { ok: false, detail: { secureContext: isSecureContext, subtle: !!crypto?.subtle } }
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('abc'))
+    const hex = [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    return { ok: hex === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', detail: hex.slice(0, 16) }
+  })
+
+  // ---- storage persistence (previous value comes from the previous launch) -----------------------------------------
+  await check('storage-persists-between-launches', async () => {
+    const prevLs = localStorage.getItem('spike')
+    const wroteLs = `ls-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    localStorage.setItem('spike', wroteLs)
+    const db = await new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open('spike', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) })
+    const wroteIdb = `idb-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const prevIdb = await new Promise<unknown>((res) => { const g = db.transaction('kv').objectStore('kv').get('k'); g.onsuccess = () => res(g.result); g.onerror = () => res(null) })
+    await new Promise<void>((res) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(wroteIdb, 'k'); t.oncomplete = () => res() })
+    db.close()
+    // The runner checks that launch 2 reads back exactly what launch 1 wrote.
+    return { ok: true, detail: { previousLocalStorage: prevLs, previousIndexedDB: prevIdb ?? null, wroteLocalStorage: wroteLs, wroteIndexedDB: wroteIdb } }
+  })
+
+  // ---- script sandbox (the real engine and worker from src/lib/script) ----------------------------------------------
+  await check('script-sandbox-runs-pm-test', async () => {
+    const r = await timeout(runScripts([`pm.test('adds', () => pm.expect(1 + 1).to.equal(2)); pm.environment.set('a', '1')`], ctx()), 20_000, 'script')
+    return { ok: !r.error && r.tests[0]?.passed === true && r.environment.a === '1', detail: { backend: r.backend, tests: r.tests.length, error: r.error } }
+  })
+
+  await check('script-infinite-loop-stopped-and-ui-stays-responsive', async () => {
+    let ticks = 0
+    const timer = setInterval(() => { ticks++ }, 50)
+    const t0 = performance.now()
+    const r = await timeout(runScripts(['while (true) {}'], ctx()), 30_000, 'infinite loop')
+    const ms = Math.round(performance.now() - t0)
+    clearInterval(timer)
+    const after = await timeout(runScripts([`pm.test('still works', () => {})`], ctx()), 20_000, 'script after loop')
+    // ~3 s limit at 50 ms per tick => ~60 ticks if the main thread was free. Demand at least a third of that.
+    const responsive = ticks >= Math.floor(ms / 50 / 3)
+    return { ok: !!r.error && /timed out|time/i.test(r.error) && responsive && !after.error && after.tests.length === 1, detail: { ms, ticks, error: r.error, backend: r.backend, enginesHealthyAfter: !after.error } }
+  })
+
+  // ---- HTTP: what a plain browser fetch can't do -------------------------------------------------------------------
+  await check('http-browser-fetch-is-blocked-by-cors (expected, for contrast)', async () => {
+    try { await fetch(`${HTTP}/plain`); return { ok: false, detail: 'browser fetch unexpectedly succeeded' } } catch (e) { return { ok: true, detail: `blocked: ${e instanceof Error ? e.message : e}` } }
+  })
+
+  await check('http-plugin-fetch-bypasses-cors', async () => {
+    const r = await timeout(pluginFetch(`${HTTP}/plain`), 10_000, 'plugin fetch')
+    const body = await r.text()
+    return { ok: r.status === 200 && body === 'plain', detail: { status: r.status, body } }
+  })
+
+  await check('http-forbidden-request-headers-are-sent', async () => {
+    const sent = { Cookie: 'a=b', Origin: 'http://example.test', Referer: 'http://example.test/x', 'User-Agent': 'InspectmanSpike/1', 'X-Test': '1' }
+    const r = await timeout(pluginFetch(`${HTTP}/echo`, { method: 'POST', headers: sent, body: JSON.stringify({ hello: 'world' }) }), 10_000, 'echo')
+    const echo = (await r.json()) as { method: string; headers: Record<string, string>; body: string }
+    const seen = echo.headers
+    const got = { cookie: seen.cookie, origin: seen.origin, referer: seen.referer, userAgent: seen['user-agent'], x: seen['x-test'] }
+    const ok = got.cookie === 'a=b' && got.origin === 'http://example.test' && got.referer === 'http://example.test/x' && got.userAgent === 'InspectmanSpike/1' && got.x === '1' && echo.method === 'POST' && echo.body === '{"hello":"world"}'
+    return { ok, detail: got }
+  })
+
+  await check('http-redirects-can-be-followed-or-observed', async () => {
+    const follow = await pluginFetch(`${HTTP}/redirect`)
+    const followed = { status: follow.status, body: await follow.text() }
+    const manual = await pluginFetch(`${HTTP}/redirect`, { maxRedirections: 0 })
+    const observed = { status: manual.status, location: manual.headers.get('location') }
+    return { ok: followed.status === 200 && followed.body === 'final' && observed.status === 302 && observed.location === '/final', detail: { followed, observed } }
+  })
+
+  await check('http-request-can-be-aborted', async () => {
+    const ac = new AbortController()
+    setTimeout(() => ac.abort(), 300)
+    const t0 = performance.now()
+    try { await pluginFetch(`${HTTP}/slow`, { signal: ac.signal }); return { ok: false, detail: 'slow request was not aborted' } }
+    catch (e) { const ms = Math.round(performance.now() - t0); return { ok: ms < 2500, detail: { abortedAfterMs: ms, error: e instanceof Error ? e.message : String(e) } } }
+  })
+
+  await check('http-sse-streams-incrementally', async () => {
+    const t0 = performance.now()
+    const r = await pluginFetch(`${HTTP}/sse`)
+    const reader = r.body?.getReader()
+    if (!reader) return { ok: false, detail: 'response has no readable body stream' }
+    let chunks = 0, firstAt = -1, text = ''
+    for (;;) {
+      const { done, value } = await timeout(reader.read(), 10_000, 'sse read')
+      if (done) break
+      if (firstAt < 0) firstAt = Math.round(performance.now() - t0)
+      chunks++; text += new TextDecoder().decode(value)
+    }
+    const total = Math.round(performance.now() - t0)
+    const events = (text.match(/event: tick/g) ?? []).length
+    return { ok: events === 4 && chunks >= 2 && firstAt < total - 200, detail: { events, chunks, firstChunkMs: firstAt, totalMs: total } }
+  })
+
+  await check('http-response-set-cookie-is-readable (needed for our own cookie jar)', async () => {
+    const r = await pluginFetch(`${HTTP}/setcookie`)
+    const h = r.headers as Headers & { getSetCookie?: () => string[] }
+    const list = typeof h.getSetCookie === 'function' ? h.getSetCookie() : []
+    const joined = h.get('set-cookie')
+    return { ok: (list.length === 2) || (joined?.includes('a=1') === true && joined.includes('b=2')), detail: { getSetCookie: list, get: joined } }
+  })
+
+  // ---- WebSocket ----------------------------------------------------------------------------------------------------
+  await check('websocket-handshake-headers-and-echo', async () => {
+    const msgs: string[] = []
+    const ws = await timeout(WebSocket.connect(WS, { headers: { Authorization: 'Bearer spike-token' } }), 10_000, 'ws connect')
+    ws.addListener((m) => { if (m.type === 'Text') msgs.push(m.data as string) })
+    await ws.send({ type: 'Text', data: 'ping' })
+    await timeout(new Promise<void>((res) => { const t = setInterval(() => { if (msgs.length >= 2) { clearInterval(t); res() } }, 25) }), 5000, 'ws messages')
+    await ws.disconnect()
+    const first = JSON.parse(msgs[0]) as { handshakeAuthorization?: string }
+    return { ok: first.handshakeAuthorization === 'Bearer spike-token' && msgs[1] === 'echo:ping', detail: { first, second: msgs[1] } }
+  })
+
+  await check('websocket-close-code-is-readable (4401 unauthorized)', async () => {
+    let close: { code?: number; reason?: string } | null = null
+    const ws = await timeout(WebSocket.connect(WS), 10_000, 'ws connect without auth')
+    ws.addListener((m) => { if (m.type === 'Close') close = (m.data as { code?: number; reason?: string } | null) ?? {} })
+    await timeout(new Promise<void>((res) => { const t = setInterval(() => { if (close) { clearInterval(t); res() } }, 25) }), 5000, 'close frame')
+    return { ok: (close as { code?: number } | null)?.code === 4401, detail: close }
+  })
+}
+
+main()
+  .catch((e) => log({ name: 'spike-crashed', ok: false, detail: String(e) }))
+  .finally(async () => {
+    const summary = { when: new Date().toISOString(), passed: checks.filter((c) => c.ok).length, failed: checks.filter((c) => !c.ok).length, checks }
+    document.querySelector('h1')!.textContent = `Inspectman desktop spike: ${summary.passed} passed, ${summary.failed} failed`
+    try { await invoke('report', { json: JSON.stringify(summary, null, 2) }) } catch (e) { out.textContent += `\nreport failed: ${e}\n` }
+  })

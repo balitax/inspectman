@@ -1,0 +1,297 @@
+{
+  "first": {
+    "when": "2026-12-01T03:09:06.031Z",
+    "passed": 14,
+    "failed": 0,
+    "checks": [
+      {
+        "name": "env",
+        "ok": true,
+        "detail": {
+          "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+          "origin": "tauri://localhost",
+          "secureContext": true,
+          "worker": "function",
+          "wasm": "object",
+          "indexedDB": "object",
+          "css": {
+            "color-mix": true,
+            "has": true,
+            "dvh": true,
+            "text-wrap": true,
+            "container": true
+          }
+        }
+      },
+      {
+        "name": "secure-context-and-crypto-subtle",
+        "ok": true,
+        "detail": "ba7816bf8f01cfea"
+      },
+      {
+        "name": "storage-persists-between-launches",
+        "ok": true,
+        "detail": {
+          "previousLocalStorage": "1796094445995",
+          "previousIndexedDB": "1796094446020",
+          "wroteLocalStorage": "ls-1796094541683-fompmq",
+          "wroteIndexedDB": "idb-1796094541702-cvyrlt"
+        }
+      },
+      {
+        "name": "script-sandbox-runs-pm-test",
+        "ok": true,
+        "detail": {
+          "backend": "wasm",
+          "tests": 1,
+          "error": null
+        }
+      },
+      {
+        "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
+        "ok": true,
+        "detail": {
+          "ms": 3003,
+          "ticks": 57,
+          "error": "Script timed out after 3s",
+          "backend": "wasm",
+          "enginesHealthyAfter": true
+        }
+      },
+      {
+        "name": "http-browser-fetch-is-blocked-by-cors (expected, for contrast)",
+        "ok": true,
+        "detail": "blocked: Load failed"
+      },
+      {
+        "name": "http-plugin-fetch-bypasses-cors",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "body": "plain"
+        }
+      },
+      {
+        "name": "http-forbidden-request-headers-are-sent",
+        "ok": true,
+        "detail": {
+          "cookie": "a=b",
+          "origin": "http://example.test",
+          "referer": "http://example.test/x",
+          "userAgent": "InspectmanSpike/1",
+          "x": "1"
+        }
+      },
+      {
+        "name": "http-redirects-can-be-followed-or-observed",
+        "ok": true,
+        "detail": {
+          "followed": {
+            "status": 200,
+            "body": "final"
+          },
+          "observed": {
+            "status": 302,
+            "location": "/final"
+          }
+        }
+      },
+      {
+        "name": "http-request-can-be-aborted",
+        "ok": true,
+        "detail": {
+          "abortedAfterMs": 308,
+          "error": "Request cancelled"
+        }
+      },
+      {
+        "name": "http-sse-streams-incrementally",
+        "ok": true,
+        "detail": {
+          "events": 4,
+          "chunks": 4,
+          "firstChunkMs": 168,
+          "totalMs": 621
+        }
+      },
+      {
+        "name": "http-response-set-cookie-is-readable (needed for our own cookie jar)",
+        "ok": true,
+        "detail": {
+          "getSetCookie": [
+            "a=1; Path=/",
+            "b=2; Path=/; HttpOnly"
+          ],
+          "get": "a=1; Path=/, b=2; Path=/; HttpOnly"
+        }
+      },
+      {
+        "name": "websocket-handshake-headers-and-echo",
+        "ok": true,
+        "detail": {
+          "first": {
+            "handshakeAuthorization": "Bearer spike-token",
+            "userAgent": null
+          },
+          "second": "echo:ping"
+        }
+      },
+      {
+        "name": "websocket-close-code-is-readable (4401 unauthorized)",
+        "ok": true,
+        "detail": {
+          "code": 4401,
+          "reason": "unauthorized"
+        }
+      }
+    ]
+  },
+  "second": {
+    "when": "2026-12-01T03:09:11.110Z",
+    "passed": 14,
+    "failed": 0,
+    "checks": [
+      {
+        "name": "env",
+        "ok": true,
+        "detail": {
+          "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+          "origin": "tauri://localhost",
+          "secureContext": true,
+          "worker": "function",
+          "wasm": "object",
+          "indexedDB": "object",
+          "css": {
+            "color-mix": true,
+            "has": true,
+            "dvh": true,
+            "text-wrap": true,
+            "container": true
+          }
+        }
+      },
+      {
+        "name": "secure-context-and-crypto-subtle",
+        "ok": true,
+        "detail": "ba7816bf8f01cfea"
+      },
+      {
+        "name": "storage-persists-between-launches",
+        "ok": true,
+        "detail": {
+          "previousLocalStorage": "ls-1796094541683-fompmq",
+          "previousIndexedDB": "idb-1796094541702-cvyrlt",
+          "wroteLocalStorage": "ls-1796094546883-2kzhxg",
+          "wroteIndexedDB": "idb-1796094546889-wyg7vz"
+        }
+      },
+      {
+        "name": "script-sandbox-runs-pm-test",
+        "ok": true,
+        "detail": {
+          "backend": "wasm",
+          "tests": 1,
+          "error": null
+        }
+      },
+      {
+        "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
+        "ok": true,
+        "detail": {
+          "ms": 3002,
+          "ticks": 57,
+          "error": "Script timed out after 3s",
+          "backend": "wasm",
+          "enginesHealthyAfter": true
+        }
+      },
+      {
+        "name": "http-browser-fetch-is-blocked-by-cors (expected, for contrast)",
+        "ok": true,
+        "detail": "blocked: Load failed"
+      },
+      {
+        "name": "http-plugin-fetch-bypasses-cors",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "body": "plain"
+        }
+      },
+      {
+        "name": "http-forbidden-request-headers-are-sent",
+        "ok": true,
+        "detail": {
+          "cookie": "a=b",
+          "origin": "http://example.test",
+          "referer": "http://example.test/x",
+          "userAgent": "InspectmanSpike/1",
+          "x": "1"
+        }
+      },
+      {
+        "name": "http-redirects-can-be-followed-or-observed",
+        "ok": true,
+        "detail": {
+          "followed": {
+            "status": 200,
+            "body": "final"
+          },
+          "observed": {
+            "status": 302,
+            "location": "/final"
+          }
+        }
+      },
+      {
+        "name": "http-request-can-be-aborted",
+        "ok": true,
+        "detail": {
+          "abortedAfterMs": 305,
+          "error": "Request cancelled"
+        }
+      },
+      {
+        "name": "http-sse-streams-incrementally",
+        "ok": true,
+        "detail": {
+          "events": 4,
+          "chunks": 4,
+          "firstChunkMs": 173,
+          "totalMs": 626
+        }
+      },
+      {
+        "name": "http-response-set-cookie-is-readable (needed for our own cookie jar)",
+        "ok": true,
+        "detail": {
+          "getSetCookie": [
+            "a=1; Path=/",
+            "b=2; Path=/; HttpOnly"
+          ],
+          "get": "a=1; Path=/, b=2; Path=/; HttpOnly"
+        }
+      },
+      {
+        "name": "websocket-handshake-headers-and-echo",
+        "ok": true,
+        "detail": {
+          "first": {
+            "handshakeAuthorization": "Bearer spike-token",
+            "userAgent": null
+          },
+          "second": "echo:ping"
+        }
+      },
+      {
+        "name": "websocket-close-code-is-readable (4401 unauthorized)",
+        "ok": true,
+        "detail": {
+          "code": 4401,
+          "reason": "unauthorized"
+        }
+      }
+    ]
+  },
+  "persisted": true
+}

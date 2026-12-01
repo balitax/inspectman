@@ -3,3 +3,7 @@ dist
 *.local
 *.tsbuildinfo
 *.zip
+src-tauri/target
+src-tauri/gen
+dist-spike
+spike/.out

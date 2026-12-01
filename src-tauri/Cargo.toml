@@ -1,0 +1,25 @@
+[package]
+name = "inspectman"
+version = "0.2.0"
+description = "Inspectman desktop (phase 0 spike)"
+edition = "2021"
+
+[lib]
+name = "inspectman_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# `unsafe-headers` lets requests carry headers a browser forbids (Cookie, Origin, Referer, ...).
+tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
+tauri-plugin-websocket = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

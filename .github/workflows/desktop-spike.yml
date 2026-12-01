@@ -1,0 +1,42 @@
+name: Desktop spike
+
+# Phase 0 of the desktop app: build the Tauri shell and run the webview checks on macOS and Windows.
+# Manual only. The reports are uploaded as artifacts.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    name: Spike (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Run the spike (release build)
+        run: node spike/run.mjs --release
+      - name: Report
+        if: always()
+        shell: bash
+        run: cat spike/report-*.json 2>/dev/null || echo "no report was written"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: spike-report-${{ matrix.os }}
+          path: spike/report-*.json
+          if-no-files-found: warn
