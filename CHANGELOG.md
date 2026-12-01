@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- **Desktop app preview (macOS and Windows)**, built with Tauri: ~12 MB (macOS universal) and ~4 MB (Windows). Requests go through a native HTTP client, so there is no CORS and forbidden headers can be sent. Also native WebSocket (handshake headers, subprotocols, reliable close codes), its own visible cookie jar, OAuth authorization code through the default browser, native Save-as dialogs and external links. Installers are unsigned for now.
+
 ### Changed
 - Landing page: staged page-load sequence, a live traffic log in the hero, scroll reveals and hover details (all disabled for reduced motion). The page now deploys automatically when `site/` changes.
 

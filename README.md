@@ -38,6 +38,7 @@
 - [Two ways to use the extension](#two-ways-to-use-the-extension)
 - [Team collaboration with Git](#team-collaboration-with-git)
 - [API documentation](#api-documentation)
+- [Desktop app](#desktop-app-macos-and-windows-preview)
 - [Scripting](#scripting)
 - [Import & export](#import--export)
 - [AI assistant (bring your own key)](#ai-assistant-bring-your-own-key)
@@ -273,6 +274,31 @@ Turn a collection into documentation from its menu. Everything is generated from
   <img src="docs/screenshots/swagger.png" alt="Generated Swagger UI page" width="760" />
 </p>
 
+## Desktop app (macOS and Windows, preview)
+
+The same app also runs as a small native app built with [Tauri](https://tauri.app): about **12 MB** for macOS (universal: Apple silicon and Intel) and **4 MB** for Windows, instead of the 100 MB or more of an Electron app. It uses the system webview (WKWebView on macOS, WebView2 on Windows).
+
+What the desktop app adds over the web app, because requests are sent by a native client instead of the browser:
+
+- **No CORS.** Call any API, and send headers a browser forbids (`Cookie`, `Origin`, `Referer`, `User-Agent`).
+- **WebSocket handshake headers and subprotocols**, and the reason a connection failed ("Connection refused", "401 Unauthorized"…). Messages sent right after the handshake are never lost.
+- **A cookie jar of its own**, visible and editable under *Cookies* (turn on *Send cookies with requests* in Settings). Cookies are never replayed behind your back.
+- **OAuth 2.0 authorization code** through your default browser, redirecting to `http://127.0.0.1:53682/callback` (register that address with your provider).
+- **Native "Save as…" dialogs** for every export, and links that open in your default browser.
+- The collections, Git sync, docs generation, scripting sandbox and everything else work as in the web app.
+
+**Status: preview.** The installers are **not signed or notarized yet**, so macOS Gatekeeper and Windows SmartScreen will warn. macOS: right-click the app → *Open*, or run `xattr -dr com.apple.quarantine /Applications/Inspectman.app`. Windows: *More info* → *Run anyway*. Signing and automatic updates are planned. Known gaps: cookies set during redirects are not stored (only the final response's are), the DevTools capture panel is extension-only, and the Windows build has been tested in CI but not yet by hand.
+
+Build it yourself (needs [Rust](https://rustup.rs)):
+
+```bash
+npm install
+npm run dev:desktop      # runs the app with live reload
+npx tauri build          # installers in src-tauri/target/release/bundle/
+```
+
+CI builds the installers for every release (`.github/workflows/desktop-build.yml`) and a smoke test runs the in-webview checks on macOS and Windows (`docs/desktop-spike.md`).
+
 ## Scripting
 
 Pre-request and post-response scripts use the Postman `pm.*` API and run in an **isolated QuickJS virtual machine inside a Web Worker** (WebAssembly, with an automatic plain-JavaScript fallback when the page's CSP forbids WebAssembly). The VM has no network, DOM, timers or extension APIs and is limited in memory. Scripts are stopped after 3 seconds of CPU time; because they run off the main thread, a runaway script can't freeze the UI and is killed outright. The only way out of the sandbox is `pm.sendRequest`, which is performed (and logged in the Console and History) by Inspectman.
@@ -374,10 +400,13 @@ src/
     script/     QuickJS engine and the guest runtime that implements pm.*
     ai/         providers and context building
   extension/    background service worker, DevTools page
+  lib/transport/  one HTTP, WebSocket, file-save and link API for web, extension and desktop
   types/  data/
 tests/          Vitest suites (mirrors src/)
 e2e/            Puppeteer browser tests against the production build
 scripts/        check-dist.mjs: sanity checks for the built extension
+src-tauri/      the desktop shell (Rust): native save dialog, OAuth loopback listener, plugin setup
+spike/          in-webview checks for the desktop app (run on macOS and Windows in CI)
 .github/        CI, release workflow, issue and PR templates
 ```
 

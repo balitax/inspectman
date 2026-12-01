@@ -68,3 +68,14 @@ For comparison, an Electron app starts at roughly 100 MB. A `.dmg` or Windows in
 2. Desktop transport on `plugin-http` and `connectBuffered()`; a cookie jar in TypeScript; OAuth through a loopback redirect and the system browser; `saveFile()` through `plugin-dialog` and `plugin-fs`.
 3. A desktop build target (`dist-desktop`, no extension files), app menu, external links open in the browser, strict CSP and the narrowest capabilities that still allow an API client.
 4. CI: build unsigned apps for macOS and Windows on every tag, attach them to the release, run the in-webview checks as a smoke test.
+
+## Phase 1 progress
+
+Done: the transport layer (`src/lib/transport/`), native HTTP for send, SSE, OAuth tokens, Git hosts and AI providers; native WebSocket with the buffered connect; a native Save-as dialog (Rust, the page never picks the path); external links in the default browser; HTML drag-and-drop kept working; the plugin's hidden cookie jar disabled and replaced by `src/lib/cookie-jar.ts`; OAuth authorization code through a loopback redirect on `127.0.0.1:53682`; unsigned installers built in CI (macOS universal DMG 12.0 MB, Windows NSIS 4.1 MB).
+
+Found along the way:
+- `tauri-plugin-http` ships a **persistent, automatic cookie jar** (`.cookies` in the app data directory) that replays cookies from earlier responses. The spike check `http-has-no-hidden-cookie-jar` failed with `Cookie: b=2; a=1` until the plugin's `cookies` feature was switched off.
+- Connection failures from the HTTP plugin carry no cause ("error sending request for url (...)"); WebSocket failures do ("Connection refused (os error 61)"). Showing the HTTP cause needs a small Rust command instead of the plugin.
+- Redirects are followed inside the plugin, so cookies set on intermediate hops are not captured.
+
+Not yet: application menu, signing and notarization, automatic updates, redirect handling in the app (to show the chain and keep cookies from each hop), proxy and certificate settings.
