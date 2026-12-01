@@ -22,7 +22,7 @@ export function DataSettings() {
   const [confirmReset, setConfirmReset] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  const exportIt = () => { const b = downloadBackup({ includeHistory: history, includeCredentials: creds }); const s = summarize(b); toast.success(`Backup saved — ${s.collections} collections, ${s.requests} requests, ${s.environments} environments`) }
+  const exportIt = async () => { const b = await downloadBackup({ includeHistory: history, includeCredentials: creds }); if (!b) return; const s = summarize(b); toast.success(`Backup saved — ${s.collections} collections, ${s.requests} requests, ${s.environments} environments`) }
   const pick = async (f?: File) => {
     if (!f) return
     try { setPending(parseBackup(await f.text())); setMode('merge') } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not read the backup') }
@@ -46,7 +46,7 @@ export function DataSettings() {
         <div className="px-4 py-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 max-w-md"><p className="text-sm">Export backup</p><p className="mt-0.5 text-xs text-muted">Collections, environments, globals, mocks and settings as one JSON file.</p></div>
-            <Button size="sm" onClick={exportIt}><Download className="h-3.5 w-3.5" />Export backup</Button>
+            <Button size="sm" onClick={() => void exportIt()}><Download className="h-3.5 w-3.5" />Export backup</Button>
           </div>
           <div className="mt-3 space-y-1.5">
             <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={creds} onChange={(e) => setCreds(e.target.checked)} className="h-3.5 w-3.5 accent-[rgb(var(--primary))]" />Include credentials (tokens, passwords, secret variables)</label>

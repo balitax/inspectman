@@ -1,7 +1,7 @@
 {
   "first": {
-    "when": "2026-12-01T05:45:19.166Z",
-    "passed": 25,
+    "when": "2026-12-01T05:58:32.775Z",
+    "passed": 28,
     "failed": 0,
     "checks": [
       {
@@ -32,10 +32,10 @@
         "name": "storage-persists-between-launches",
         "ok": true,
         "detail": {
-          "previousLocalStorage": "ls-1796103855644-ecfb81",
-          "previousIndexedDB": "idb-1796103855657-71eobe",
-          "wroteLocalStorage": "ls-1796103910101-zeu0rj",
-          "wroteIndexedDB": "idb-1796103910114-3vigh5"
+          "previousLocalStorage": "ls-1796103921834-pibvat",
+          "previousIndexedDB": "idb-1796103921847-f2pavz",
+          "wroteLocalStorage": "ls-1796104703495-dpgtkm",
+          "wroteIndexedDB": "idb-1796104703508-memscm"
         }
       },
       {
@@ -51,8 +51,8 @@
         "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
         "ok": true,
         "detail": {
-          "ms": 3003,
-          "ticks": 57,
+          "ms": 3004,
+          "ticks": 56,
           "error": "Script timed out after 3s",
           "backend": "wasm",
           "enginesHealthyAfter": true
@@ -100,7 +100,7 @@
         "name": "http-request-can-be-aborted",
         "ok": true,
         "detail": {
-          "abortedAfterMs": 303,
+          "abortedAfterMs": 308,
           "error": "Request cancelled"
         }
       },
@@ -110,8 +110,8 @@
         "detail": {
           "events": 4,
           "chunks": 4,
-          "firstChunkMs": 168,
-          "totalMs": 619
+          "firstChunkMs": 179,
+          "totalMs": 630
         }
       },
       {
@@ -137,7 +137,7 @@
         "ok": true,
         "detail": {
           "status": 200,
-          "durationMs": 30,
+          "durationMs": 38,
           "protocol": "—"
         }
       },
@@ -145,7 +145,7 @@
         "name": "app-send-multipart-file-upload",
         "ok": true,
         "detail": {
-          "contentType": "multipart/form-data; boundary=----WebKitFormBoundary72lCBSIJ4ft7PrdB"
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryDinUdfNbfCLBHXAD"
         }
       },
       {
@@ -191,6 +191,36 @@
         }
       },
       {
+        "name": "app-ws-headers-subprotocol-greeting-and-echo",
+        "ok": true,
+        "detail": {
+          "log": [
+            "open",
+            "text:{\"handshakeAuthorization\":\"Bearer app-token\",\"userAgent",
+            "text:echo:ping",
+            "close:1000:client closed"
+          ],
+          "greeting": {
+            "handshakeAuthorization": "Bearer app-token",
+            "userAgent": null,
+            "selectedProtocol": "chat"
+          }
+        }
+      },
+      {
+        "name": "app-ws-close-code-4401-after-handshake-is-delivered",
+        "ok": true,
+        "detail": [
+          "open",
+          "close:4401:unauthorized"
+        ]
+      },
+      {
+        "name": "app-ws-connection-failure-says-why",
+        "ok": true,
+        "detail": "IO error: Connection refused (os error 61)"
+      },
+      {
         "name": "websocket-via-plugin-as-is (informational: first server message can be lost)",
         "ok": true,
         "detail": {
@@ -224,7 +254,8 @@
         "detail": {
           "first": {
             "handshakeAuthorization": "Bearer spike-token",
-            "userAgent": null
+            "userAgent": null,
+            "selectedProtocol": null
           },
           "second": "echo:ping"
         }
@@ -232,8 +263,8 @@
     ]
   },
   "second": {
-    "when": "2026-12-01T05:45:31.035Z",
-    "passed": 25,
+    "when": "2026-12-01T05:58:43.723Z",
+    "passed": 28,
     "failed": 0,
     "checks": [
       {
@@ -264,10 +295,10 @@
         "name": "storage-persists-between-launches",
         "ok": true,
         "detail": {
-          "previousLocalStorage": "ls-1796103910101-zeu0rj",
-          "previousIndexedDB": "idb-1796103910114-3vigh5",
-          "wroteLocalStorage": "ls-1796103921834-pibvat",
-          "wroteIndexedDB": "idb-1796103921847-f2pavz"
+          "previousLocalStorage": "ls-1796104703495-dpgtkm",
+          "previousIndexedDB": "idb-1796104703508-memscm",
+          "wroteLocalStorage": "ls-1796104714603-hp1gyq",
+          "wroteIndexedDB": "idb-1796104714619-rsd7ta"
         }
       },
       {
@@ -283,8 +314,8 @@
         "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
         "ok": true,
         "detail": {
-          "ms": 3005,
-          "ticks": 57,
+          "ms": 3002,
+          "ticks": 56,
           "error": "Script timed out after 3s",
           "backend": "wasm",
           "enginesHealthyAfter": true
@@ -332,7 +363,7 @@
         "name": "http-request-can-be-aborted",
         "ok": true,
         "detail": {
-          "abortedAfterMs": 305,
+          "abortedAfterMs": 308,
           "error": "Request cancelled"
         }
       },
@@ -342,8 +373,8 @@
         "detail": {
           "events": 4,
           "chunks": 4,
-          "firstChunkMs": 167,
-          "totalMs": 619
+          "firstChunkMs": 172,
+          "totalMs": 623
         }
       },
       {
@@ -369,7 +400,7 @@
         "ok": true,
         "detail": {
           "status": 200,
-          "durationMs": 20,
+          "durationMs": 22,
           "protocol": "—"
         }
       },
@@ -377,7 +408,7 @@
         "name": "app-send-multipart-file-upload",
         "ok": true,
         "detail": {
-          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryzIrUD33eahZvVOXi"
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryminHbGuq2s0NWTX4"
         }
       },
       {
@@ -423,6 +454,36 @@
         }
       },
       {
+        "name": "app-ws-headers-subprotocol-greeting-and-echo",
+        "ok": true,
+        "detail": {
+          "log": [
+            "open",
+            "text:{\"handshakeAuthorization\":\"Bearer app-token\",\"userAgent",
+            "text:echo:ping",
+            "close:1000:client closed"
+          ],
+          "greeting": {
+            "handshakeAuthorization": "Bearer app-token",
+            "userAgent": null,
+            "selectedProtocol": "chat"
+          }
+        }
+      },
+      {
+        "name": "app-ws-close-code-4401-after-handshake-is-delivered",
+        "ok": true,
+        "detail": [
+          "open",
+          "close:4401:unauthorized"
+        ]
+      },
+      {
+        "name": "app-ws-connection-failure-says-why",
+        "ok": true,
+        "detail": "IO error: Connection refused (os error 61)"
+      },
+      {
         "name": "websocket-via-plugin-as-is (informational: first server message can be lost)",
         "ok": true,
         "detail": {
@@ -456,7 +517,8 @@
         "detail": {
           "first": {
             "handshakeAuthorization": "Bearer spike-token",
-            "userAgent": null
+            "userAgent": null,
+            "selectedProtocol": null
           },
           "second": "echo:ping"
         }

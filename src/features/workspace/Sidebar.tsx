@@ -176,10 +176,10 @@ function CollectionRow({ c, q, status, onSettings, onRun, onSync, onApiDocs }: {
               { label: 'Run collection…', icon: <PlayCircle className="h-3.5 w-3.5" />, onSelect: () => onRun({ collectionId: c.id }) },
               { label: 'Settings (auth, variables)…', icon: <Settings2 className="h-3.5 w-3.5" />, onSelect: () => onSettings(c.id) },
               { label: 'Rename', icon: <Pencil className="h-3.5 w-3.5" />, onSelect: () => { setName(c.name); setEditing(true) } },
-              { label: 'Export docs (Markdown)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.md`, collectionToMarkdown(c), 'text/markdown'); toast.success(`Documentation exported for “${c.name}”`) } },
-              { label: 'Export docs (HTML page)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.html`, collectionToHtml(c), 'text/html'); toast.success(`Documentation exported for “${c.name}”`) } },
+              { label: 'Export docs (Markdown)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { void download(`${c.name.replace(/[^\w.-]+/g, '_')}.md`, collectionToMarkdown(c), 'text/markdown').then((ok) => ok && toast.success(`Documentation exported for “${c.name}”`)) } },
+              { label: 'Export docs (HTML page)', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => { void download(`${c.name.replace(/[^\w.-]+/g, '_')}.html`, collectionToHtml(c), 'text/html').then((ok) => ok && toast.success(`Documentation exported for “${c.name}”`)) } },
               { label: 'Swagger / OpenAPI docs…', icon: <FileText className="h-3.5 w-3.5" />, onSelect: () => onApiDocs(c.id) },
-              { label: 'Export (Postman v2.1)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => { download(`${c.name.replace(/[^\w.-]+/g, '_')}.postman_collection.json`, JSON.stringify(toPostmanCollection(c), null, 2), 'application/json'); toast.success(`Exported “${c.name}”`) } },
+              { label: 'Export (Postman v2.1)', icon: <Download className="h-3.5 w-3.5" />, onSelect: () => { void download(`${c.name.replace(/[^\w.-]+/g, '_')}.postman_collection.json`, JSON.stringify(toPostmanCollection(c), null, 2), 'application/json').then((ok) => ok && toast.success(`Exported “${c.name}”`)) } },
               { label: 'Sync with Git (GitHub, GitLab…)…', icon: <GitBranch className="h-3.5 w-3.5" />, onSelect: () => onSync(c.id) },
               { label: 'Delete collection', icon: <Trash2 className="h-3.5 w-3.5" />, onSelect: () => deleteCollection(c.id) },
             ]} />

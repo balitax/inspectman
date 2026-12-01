@@ -1,4 +1,6 @@
+import { isDesktop } from '@/lib/env'
 import { httpFetch } from '@/lib/transport/http'
+import { openSocket, type Socket } from '@/lib/transport/ws'
 import { create } from 'zustand'
 import { SseParser } from '@/lib/realtime/sse'
 import { buildResolved } from '@/lib/client/build'
@@ -26,7 +28,7 @@ export interface RtSession { status: RtStatus; messages: RtMessage[]; connectedA
 
 const MAX_MESSAGES = 2000
 const empty = (): RtSession => ({ status: 'idle', messages: [], bytesIn: 0, bytesOut: 0 })
-const sockets = new Map<string, WebSocket>()
+const sockets = new Map<string, Socket>()
 const aborts = new Map<string, AbortController>()
 const byteLen = (s: string) => new TextEncoder().encode(s).length
 
@@ -94,21 +96,33 @@ export const useRealtimeStore = create<RtState>((set, get) => {
             push(tabId, { dir: 'sys', data: r.applied ? `Sending ${hdrs.length} handshake header${hdrs.length === 1 ? '' : 's'}: ${hdrs.map((h) => h.name).join(', ')}` : 'Could not apply the custom headers (declarativeNetRequest rejected the rule)' })
           } else push(tabId, { dir: 'sys', data: `Not sent: ${hdrs.map((h) => h.name).join(', ')} — browsers can't set headers on WebSocket handshakes. Use the Chrome extension, a token in the URL query, or a subprotocol.` })
         }
-        let ws: WebSocket
-        try { ws = protocols.length ? new WebSocket(u.href, protocols) : new WebSocket(u.href) } catch (e) { await release(); return fail(tabId, e instanceof Error ? e.message : 'Could not open the WebSocket') }
-        ws.binaryType = 'arraybuffer'
-        sockets.set(tabId, ws)
-        ws.onopen = () => { void release(); patch(tabId, () => ({ status: 'open', connectedAt: Date.now() })); push(tabId, { dir: 'sys', data: `Connected${ws.protocol ? ` · subprotocol ${ws.protocol}` : ''}` }); consoleLog({ level: 'info', title: `WebSocket connected: ${u.host}` }) }
-        ws.onmessage = (e) => {
-          if (typeof e.data === 'string') push(tabId, { dir: 'in', data: e.data })
-          else { const n = (e.data as ArrayBuffer).byteLength; push(tabId, { dir: 'in', data: `[binary message, ${n.toLocaleString()} bytes]`, binary: true, size: n }) }
-        }
-        ws.onerror = () => { void release(); if (get().sessions[tabId]?.status === 'connecting') fail(tabId, `Could not connect to ${u.host}. Check the URL, that the server is running, and (for wss://) its certificate.`) }
-        ws.onclose = (e) => {
-          void release()
-          sockets.delete(tabId)
-          push(tabId, { dir: 'sys', data: `Closed · code ${e.code}${e.reason ? ` · ${e.reason}` : ''}` })
-          patch(tabId, (s) => ({ status: s.status === 'error' ? 'error' : 'closed' }))
+        const ac = new AbortController()
+        aborts.set(tabId, ac)
+        try {
+          const sock = await openSocket(u.href, { protocols, headers: isDesktop() ? hdrs : [], signal: ac.signal }, {
+            onOpen: ({ protocol }) => {
+              void release()
+              patch(tabId, () => ({ status: 'open', connectedAt: Date.now() }))
+              push(tabId, { dir: 'sys', data: `Connected${protocol ? ` · subprotocol ${protocol}` : ''}` })
+              consoleLog({ level: 'info', title: `WebSocket connected: ${u.host}` })
+            },
+            onText: (text) => push(tabId, { dir: 'in', data: text }),
+            onBinary: (n) => push(tabId, { dir: 'in', data: `[binary message, ${n.toLocaleString()} bytes]`, binary: true, size: n }),
+            onError: (detail) => { void release(); if (get().sessions[tabId]?.status === 'connecting') fail(tabId, `Could not connect to ${u.host}. ${detail || 'Check the URL, that the server is running, and (for wss://) its certificate.'}`) },
+            onClose: (c) => {
+              void release()
+              sockets.delete(tabId)
+              aborts.delete(tabId)
+              push(tabId, { dir: 'sys', data: `Closed · code ${c.code}${c.reason ? ` · ${c.reason}` : ''}` })
+              patch(tabId, (s) => ({ status: s.status === 'error' ? 'error' : 'closed' }))
+            },
+          })
+          if (sock.isOpen || get().sessions[tabId]?.status === 'connecting') sockets.set(tabId, sock)
+        } catch (e) {
+          await release()
+          aborts.delete(tabId)
+          if (ac.signal.aborted) { push(tabId, { dir: 'sys', data: 'Disconnected' }); patch(tabId, () => ({ status: 'closed' })); return }
+          return fail(tabId, e instanceof Error && !(e instanceof TypeError) ? `Could not connect to ${u.host}. ${e.message}` : 'Could not open the WebSocket')
         }
         return
       }
@@ -145,13 +159,13 @@ export const useRealtimeStore = create<RtState>((set, get) => {
     },
 
     disconnect: (tabId) => {
-      sockets.get(tabId)?.close(1000, 'client closed')
+      sockets.get(tabId)?.close()
       aborts.get(tabId)?.abort()
     },
 
     send: (tabId, text) => {
       const ws = sockets.get(tabId)
-      if (!ws || ws.readyState !== WebSocket.OPEN) { toast.error('Not connected'); return false }
+      if (!ws || !ws.isOpen) { toast.error('Not connected'); return false }
       const st = useWorkspaceStore.getState()
       const tab = st.tabs.find((t) => t.draft.id === tabId)
       const out = resolveVars(text, requestContext(st, tab?.collectionId).vars)

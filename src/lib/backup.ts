@@ -62,10 +62,11 @@ export function buildBackup(opts: { includeHistory?: boolean; includeCredentials
 
 const pickSettings = (s: Settings): Partial<Settings> => Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map((k) => [k, s[k as keyof Settings]]))
 
-export function downloadBackup(opts: Parameters<typeof buildBackup>[0]) {
+/** Builds the backup and saves it. Resolves to the backup, or `null` if the user cancelled the Save dialog. */
+export async function downloadBackup(opts: Parameters<typeof buildBackup>[0]): Promise<Backup | null> {
   const b = buildBackup(opts)
-  download(`inspectman-backup-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`, JSON.stringify(b, null, 2), 'application/json')
-  return b
+  const saved = await download(`inspectman-backup-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`, JSON.stringify(b, null, 2), 'application/json')
+  return saved ? b : null
 }
 
 /* ---------- import ---------- */

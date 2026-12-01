@@ -5,6 +5,7 @@ import { runScripts, type ScriptContext } from '@/lib/script/engine'
 import { executeRequest, SendError } from '@/lib/client/send'
 import { registerFile } from '@/lib/client/files'
 import { httpFetch } from '@/lib/transport/http'
+import { openSocket, type SocketHandlers } from '@/lib/transport/ws'
 import { isDesktop } from '@/lib/env'
 
 /**
@@ -225,6 +226,35 @@ async function main() {
     let ended: string
     try { const { done } = await timeout(reader.read(), 3000, 'read after abort'); ended = done ? 'done' : 'got more data' } catch (e) { ended = `rejected: ${e instanceof Error ? e.message : e}` }
     return { ok: ac.signal.aborted && (ended === 'done' || ended.startsWith('rejected')), detail: { aborted: ac.signal.aborted, afterAbort: ended } }
+  })
+
+  // ---- The app's own WebSocket transport (src/lib/transport/ws.ts) ---------------------------------------------------
+  const recorder = () => { const log: string[] = []; const h: SocketHandlers = { onOpen: () => log.push('open'), onText: (t) => log.push(`text:${t}`), onBinary: (n) => log.push(`binary:${n}`), onClose: (c) => log.push(`close:${c.code}:${c.reason}`), onError: (d) => log.push(`error:${d}`) }; return { log, h } }
+  const until = (cond: () => boolean, ms: number, what: string) => timeout(new Promise<void>((res) => { const t = setInterval(() => { if (cond()) { clearInterval(t); res() } }, 20) }), ms, what)
+
+  await check('app-ws-headers-subprotocol-greeting-and-echo', async () => {
+    const { log, h } = recorder()
+    const sock = await timeout(openSocket(WS, { protocols: ['chat'], headers: [{ name: 'Authorization', value: 'Bearer app-token' }] }, h), 10_000, 'openSocket')
+    await until(() => log.some((l) => l.startsWith('text:')), 3000, 'greeting')
+    sock.send('ping')
+    await until(() => log.includes('text:echo:ping'), 3000, 'echo')
+    const greeting = JSON.parse(log.find((l) => l.startsWith('text:{'))!.slice(5)) as { handshakeAuthorization?: string; selectedProtocol?: string }
+    sock.close()
+    await until(() => log.some((l) => l.startsWith('close:')), 3000, 'close')
+    return { ok: log[0] === 'open' && greeting.handshakeAuthorization === 'Bearer app-token' && greeting.selectedProtocol === 'chat' && log.filter((l) => l.startsWith('close:')).length === 1, detail: { log: log.map((l) => l.slice(0, 60)), greeting } }
+  })
+
+  await check('app-ws-close-code-4401-after-handshake-is-delivered', async () => {
+    const { log, h } = recorder()
+    await timeout(openSocket(WS, { protocols: [], headers: [] }, h), 10_000, 'openSocket without auth')
+    await until(() => log.some((l) => l.startsWith('close:')), 4000, 'close 4401')
+    return { ok: log.includes('close:4401:unauthorized') && log.indexOf('open') < log.indexOf('close:4401:unauthorized'), detail: log }
+  })
+
+  await check('app-ws-connection-failure-says-why', async () => {
+    const { h } = recorder()
+    try { await timeout(openSocket('ws://127.0.0.1:1', { protocols: [], headers: [] }, h), 12_000, 'openSocket to a closed port'); return { ok: false, detail: 'unexpectedly connected' } }
+    catch (e) { const m = e instanceof Error ? e.message : String(e); return { ok: m.length > 0 && !/timeout after/.test(m), detail: m } }
   })
 
   // ---- WebSocket ----------------------------------------------------------------------------------------------------

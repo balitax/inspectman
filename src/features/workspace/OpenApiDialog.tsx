@@ -29,10 +29,11 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
   const ops = Object.values(result.spec.paths as Record<string, object>).reduce((n, p) => n + Object.keys(p).length, 0)
   const base = col.name.replace(/[^\w.-]+/g, '_')
 
-  const save = () => {
-    if (format === 'json') download(`${base}.openapi.json`, toJson(result.spec), 'application/json')
-    else if (format === 'yaml') download(`${base}.openapi.yaml`, toYaml(result.spec), 'application/yaml')
-    else download(`${base}.swagger.html`, toSwaggerHtml(result.spec), 'text/html')
+  const save = async () => {
+    const saved = format === 'json' ? await download(`${base}.openapi.json`, toJson(result.spec), 'application/json')
+      : format === 'yaml' ? await download(`${base}.openapi.yaml`, toYaml(result.spec), 'application/yaml')
+      : await download(`${base}.swagger.html`, toSwaggerHtml(result.spec), 'text/html')
+    if (!saved) return   // cancelled in the Save dialog: stay here
     toast.success(`${FORMATS[format].label} exported — ${ops} operation${ops === 1 ? '' : 's'}`)
     onClose()
   }
@@ -53,7 +54,7 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
       )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>Cancel</Button>
-        <Button variant="primary" onClick={save} disabled={!ops}><Download className="h-3.5 w-3.5" />Download</Button>
+        <Button variant="primary" onClick={() => void save()} disabled={!ops}><Download className="h-3.5 w-3.5" />Download</Button>
       </div>
     </div>
   )

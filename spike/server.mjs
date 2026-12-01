@@ -30,11 +30,11 @@ export async function startServers() {
       }
     })
   })
-  const wss = new WebSocketServer({ port: WS_PORT })
+  const wss = new WebSocketServer({ port: WS_PORT, handleProtocols: (protocols) => (protocols.has('chat') ? 'chat' : false) })
   wss.on('connection', (ws, req) => {
     const auth = req.headers.authorization
     if (!auth) { ws.close(4401, 'unauthorized'); return }
-    ws.send(JSON.stringify({ handshakeAuthorization: auth, userAgent: req.headers['user-agent'] ?? null }))
+    ws.send(JSON.stringify({ handshakeAuthorization: auth, userAgent: req.headers['user-agent'] ?? null, selectedProtocol: ws.protocol || null }))
     ws.on('message', (m) => ws.send(`echo:${m}`))
   })
   await new Promise((r) => server.listen(HTTP_PORT, '127.0.0.1', r))

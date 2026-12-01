@@ -16,6 +16,10 @@ tauri = { version = "2", features = [] }
 # `unsafe-headers` lets requests carry headers a browser forbids (Cookie, Origin, Referer, ...).
 tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
 tauri-plugin-websocket = "2"
+# Native "Save as…" dialog (used from Rust only, so the page never chooses a path to write to).
+tauri-plugin-dialog = "2"
+# Open links in the default browser.
+tauri-plugin-opener = "2"
 
 [profile.release]
 codegen-units = 1
