@@ -1,0 +1,55 @@
+name: Desktop build
+
+# Builds the Tauri desktop app (unsigned) for macOS (universal: Apple silicon + Intel) and Windows.
+# Run it by hand to get installers as workflow artifacts, or it is called by the Release workflow.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            args: --target universal-apple-darwin
+            bundles: dmg
+            glob: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          - name: Windows
+            os: windows-latest
+            args: ''
+            bundles: nsis
+            glob: src-tauri/target/release/bundle/nsis/*.exe
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build the app
+        run: npx tauri build --bundles ${{ matrix.bundles }} ${{ matrix.args }}
+      - name: List what was built
+        shell: bash
+        run: ls -la ${{ matrix.glob }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.name }}
+          path: ${{ matrix.glob }}
+          if-no-files-found: error
