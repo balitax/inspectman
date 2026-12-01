@@ -439,7 +439,7 @@ npx vite build && npm run test:e2e   # real-browser tests (needs Chrome/Chromium
 
 **`npm run check:dist`** verifies the built extension: no files starting with `_` (Chrome refuses to load them), the CSP needed for the script sandbox, an unchanged permission set, only local resources in the HTML entry points, and that the script worker and library chunks were emitted.
 
-**CI** (`.github/workflows/ci.yml`) runs typecheck, tests, build and `check:dist` on Node 20.19 and 22, the browser end-to-end tests, and uploads the packaged extension as an artifact. **Releases:** push a tag such as `v0.2.0` and `.github/workflows/release.yml` builds the extension and attaches the zip to a GitHub release.
+**CI** (`.github/workflows/ci.yml`) runs typecheck, tests, build and `check:dist` on Node 20.19 and 22, the browser end-to-end tests, and uploads the packaged extension as an artifact. **Releases:** push a tag such as `v0.2.1` and `.github/workflows/release.yml` builds the extension and the macOS and Windows installers and attaches them to a GitHub release.
 
 ## Roadmap
 

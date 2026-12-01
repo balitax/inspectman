@@ -1,6 +1,6 @@
 [package]
 name = "inspectman"
-version = "0.2.0"
+version = "0.2.1"
 description = "Inspectman desktop (phase 0 spike)"
 edition = "2021"
 

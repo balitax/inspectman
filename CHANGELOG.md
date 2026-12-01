@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-01
+
 ### Added
 - **Desktop app preview (macOS and Windows)**, built with Tauri: ~12 MB (macOS universal) and ~4 MB (Windows). Requests go through a native HTTP client, so there is no CORS and forbidden headers can be sent. Also native WebSocket (handshake headers, subprotocols, reliable close codes), its own visible cookie jar, OAuth authorization code through the default browser, native Save-as dialogs, external links, redirects followed hop by hop (cookies from each hop are kept, the chain shows in Overview) and the real cause of connection errors (DNS, refused, certificate). Installers are unsigned for now.
 

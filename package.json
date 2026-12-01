@@ -1,7 +1,7 @@
 {
   "name": "inspectman-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A fast, private API client and HTTP inspector for the browser: Postman-style workspace, DevTools network capture, mocks, sandboxed scripting and a bring-your-own-key AI assistant. Chrome extension and web app.",
   "license": "MIT",
   "repository": {
