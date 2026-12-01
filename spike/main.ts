@@ -1,6 +1,6 @@
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { fetch as pluginFetch } from '@tauri-apps/plugin-http'
-import WebSocket from '@tauri-apps/plugin-websocket'
+import WebSocket, { type Message } from '@tauri-apps/plugin-websocket'
 import { runScripts, type ScriptContext } from '@/lib/script/engine'
 
 /**
@@ -31,6 +31,21 @@ async function check(name: string, fn: () => Promise<{ ok: boolean; detail?: unk
   }
 }
 const timeout = <T,>(p: Promise<T>, ms: number, what: string) => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`timeout after ${ms} ms: ${what}`)), ms))])
+
+/**
+ * Same as WebSocket.connect(), but messages that arrive before the first listener is attached are kept and replayed.
+ * The plugin drops them, which loses a close frame sent right after the handshake (seen on Windows/WebView2).
+ */
+async function connectBuffered(url: string, headers?: Record<string, string>) {
+  const listeners = new Set<(m: Message) => void>()
+  const buffer: Message[] = []
+  const onMessage = new Channel<Message>()
+  onMessage.onmessage = (m) => { if (listeners.size === 0) buffer.push(m); else listeners.forEach((l) => l(m)) }
+  const config = headers ? { headers: Array.from(new Headers(headers).entries()) } : undefined
+  const id = await invoke<number>('plugin:websocket|connect', { url, onMessage, config })
+  const ws = new (WebSocket as unknown as new (id: number, l: Set<(m: Message) => void>) => WebSocket)(id, listeners)
+  return { ws, listen: (cb: (m: Message) => void) => { listeners.add(cb); buffer.splice(0).forEach(cb); return () => listeners.delete(cb) } }
+}
 
 const ctx = (): ScriptContext => ({
   event: 'test', environment: {}, collectionVariables: {}, globals: {}, iterationData: {},
@@ -164,12 +179,34 @@ async function main() {
     return { ok: first.handshakeAuthorization === 'Bearer spike-token' && msgs[1] === 'echo:ping', detail: { first, second: msgs[1] } }
   })
 
-  await check('websocket-close-code-is-readable (4401 unauthorized)', async () => {
+  // The server closes with 4401 straight after the handshake. With the plugin as-is the frame can be lost (a race).
+  await check('websocket-close-code-via-plugin-as-is (informational: known race)', async () => {
     let close: { code?: number; reason?: string } | null = null
     const ws = await timeout(WebSocket.connect(WS), 10_000, 'ws connect without auth')
     ws.addListener((m) => { if (m.type === 'Close') close = (m.data as { code?: number; reason?: string } | null) ?? {} })
+    await new Promise((r) => setTimeout(r, 1500))
+    return { ok: true, detail: { closeFrameReceived: !!close, close } }
+  })
+
+  await check('websocket-close-code-via-buffered-connect (4401 unauthorized)', async () => {
+    let close: { code?: number; reason?: string } | null = null
+    const { listen } = await timeout(connectBuffered(WS), 10_000, 'buffered ws connect without auth')
+    await new Promise((r) => setTimeout(r, 300))   // listener attached late on purpose, like real UI code
+    listen((m) => { if (m.type === 'Close') close = (m.data as { code?: number; reason?: string } | null) ?? {} })
     await timeout(new Promise<void>((res) => { const t = setInterval(() => { if (close) { clearInterval(t); res() } }, 25) }), 5000, 'close frame')
     return { ok: (close as { code?: number } | null)?.code === 4401, detail: close }
+  })
+
+  await check('websocket-buffered-connect-handshake-headers-and-echo', async () => {
+    const msgs: string[] = []
+    const { ws, listen } = await timeout(connectBuffered(WS, { Authorization: 'Bearer spike-token' }), 10_000, 'buffered ws connect')
+    await new Promise((r) => setTimeout(r, 300))   // the first message is already waiting in the buffer
+    listen((m) => { if (m.type === 'Text') msgs.push(m.data as string) })
+    await ws.send({ type: 'Text', data: 'ping' })
+    await timeout(new Promise<void>((res) => { const t = setInterval(() => { if (msgs.length >= 2) { clearInterval(t); res() } }, 25) }), 5000, 'ws messages')
+    await ws.disconnect()
+    const first = JSON.parse(msgs[0]) as { handshakeAuthorization?: string }
+    return { ok: first.handshakeAuthorization === 'Bearer spike-token' && msgs[1] === 'echo:ping', detail: { first, second: msgs[1] } }
   })
 }
 

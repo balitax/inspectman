@@ -42,10 +42,10 @@ const launch = (n) => new Promise((resolve) => {
 })
 
 const appData = ({
-  darwin: path.join(os.homedir(), 'Library', 'WebKit', 'dev.inspectman.app'),
-  win32: path.join(process.env.LOCALAPPDATA ?? '', 'dev.inspectman.app'),
+  darwin: path.join(os.homedir(), 'Library', 'WebKit', 'dev.inspectman.desktop'),
+  win32: path.join(process.env.LOCALAPPDATA ?? '', 'dev.inspectman.desktop'),
 })[process.platform]
-const appSupport = path.join(os.homedir(), 'Library', 'Application Support', 'dev.inspectman.app')
+const appSupport = path.join(os.homedir(), 'Library', 'Application Support', 'dev.inspectman.desktop')
 for (const p of [appData, appSupport]) if (p && fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true })
 
 console.log('\n--- launch 1 (clean profile) ---')
