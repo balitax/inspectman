@@ -5,6 +5,7 @@ import { Tag } from '@/components/ui/Badges'
 import { Button } from '@/components/ui/Button'
 import { Segmented, Select, Switch } from '@/components/ui/Controls'
 import { cookiesAvailable } from '@/lib/cookies'
+import { isDesktop } from '@/lib/env'
 import { APP_VERSION, DOCS_URL, GITHUB_URL, IOS_APP_URL, ISSUES_URL, RELEASES_URL, TAGLINE } from '@/lib/constants'
 import { useSettingsStore } from '@/stores/settings-store'
 import { toast } from '@/stores/toast-store'
@@ -59,7 +60,7 @@ export function SettingsPage() {
         <Section title="Request capture" description="Applied instantly to the History and Statistics pages.">
           {toggleRow('captureFetch', 'Capture Fetch requests', 'Hide or show fetch() calls in the request list.', 'Visual only')}
           {toggleRow('captureXhr', 'Capture XHR requests', 'Hide or show XMLHttpRequest calls in the request list.', 'Visual only')}
-          <Row title="Send browser cookies with requests" hint={cookiesAvailable ? 'Workspace requests include (and update) your browser’s cookies for the target site.' : 'Only available in the Chrome extension — web pages cannot send arbitrary cookies.'}><Switch label="Send browser cookies with requests" checked={s.sendCookies} disabled={!cookiesAvailable} onChange={(v) => s.set('sendCookies', v)} /></Row>
+          <Row title={isDesktop() ? 'Send cookies with requests' : 'Send browser cookies with requests'} hint={isDesktop() ? 'Store cookies from responses in Inspectman’s own jar and send them with later requests to the same site. View and edit them under Cookies.' : cookiesAvailable ? 'Workspace requests include (and update) your browser’s cookies for the target site.' : 'Only available in the Chrome extension — web pages cannot send arbitrary cookies.'}><Switch label="Send browser cookies with requests" checked={s.sendCookies} disabled={!cookiesAvailable} onChange={(v) => s.set('sendCookies', v)} /></Row>
           <Row title="Default request timeout" hint="Applies to Workspace requests without their own timeout. 0 means no timeout."><div className="flex items-center gap-2"><input aria-label="Default request timeout in milliseconds" type="number" min={0} step={1000} value={s.defaultTimeoutMs} onChange={(e) => s.set('defaultTimeoutMs', Math.max(0, Number(e.target.value) || 0))} className="h-8 w-28 rounded-lg border border-border bg-bg px-2.5 text-sm tabular-nums focus-visible:border-primary focus-visible:outline-none" /><span className="text-xs text-muted">ms</span></div></Row>
           {toggleRow('ignoreStatic', 'Ignore static resources', 'Hide scripts, fonts, images and other non-API requests.')}
           <Row title="Maximum request history" hint="Oldest requests beyond this limit are hidden.">

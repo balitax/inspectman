@@ -1,4 +1,10 @@
+use std::io::{ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use std::{env, fs};
+use tauri::{ipc::Channel, State};
 
 /// Spike only: the page reports its check results here. They are written to `$SPIKE_OUT` and the app exits,
 /// so the whole run needs no human at the keyboard.
@@ -38,6 +44,87 @@ async fn save_text_file(app: tauri::AppHandle, default_name: String, content: St
     Ok(Some(path.display().to_string()))
 }
 
+// ---- OAuth sign-in through a loopback redirect (RFC 8252) -------------------------------------------------------------
+
+const SIGNED_IN_PAGE: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Signed in</title><meta name=\"referrer\" content=\"no-referrer\"></head><body style=\"font:16px system-ui;margin:15vh auto;max-width:28rem;text-align:center\"><h1 style=\"font-size:1.25rem\">Signed in</h1><p>You can close this tab and return to Inspectman.</p></body></html>";
+
+#[derive(Default)]
+struct OAuthState {
+    /// Cancel flag of the sign-in currently waiting, so a retry (or Cancel) frees the port at once.
+    cancel: Mutex<Option<Arc<AtomicBool>>>,
+}
+
+/// Answers one connection. Returns the request target (`/callback?code=…&state=…`) if it was the redirect.
+fn answer(mut stream: TcpStream) -> Option<String> {
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let mut buf = [0u8; 8192];
+    let n = stream.read(&mut buf).ok()?;
+    let head = String::from_utf8_lossy(&buf[..n]);
+    let line = head.lines().next()?;
+    let mut parts = line.split_whitespace();
+    let (method, target) = (parts.next()?, parts.next()?);
+    let is_callback = method == "GET" && (target == "/callback" || target.starts_with("/callback?"));
+    let (status, body) = if is_callback { ("200 OK", SIGNED_IN_PAGE) } else { ("404 Not Found", "Not found") };
+    let reply = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(reply.as_bytes());
+    let _ = stream.flush();
+    if is_callback { Some(target.to_string()) } else { None }
+}
+
+fn bind_loopback(port: u16) -> Result<TcpListener, String> {
+    // A previous attempt may still be shutting down; give it a moment to release the port.
+    let mut last = None;
+    for _ in 0..30 {
+        match TcpListener::bind(("127.0.0.1", port)) {
+            Ok(l) => return Ok(l),
+            Err(e) => { last = Some(e); std::thread::sleep(Duration::from_millis(100)); }
+        }
+    }
+    Err(format!(
+        "Port {port} is already in use ({}). Close whatever is using it, or finish the earlier sign-in, and try again.",
+        last.map(|e| e.to_string()).unwrap_or_default()
+    ))
+}
+
+/// Waits for the provider to redirect the browser to `http://127.0.0.1:<port>/callback`, and returns the request target.
+/// Listens on the loopback interface only; anything other than `GET /callback` gets a 404 and is ignored.
+fn wait_for_callback(port: u16, timeout: Duration, cancel: &AtomicBool, on_ready: impl Fn(u16)) -> Result<String, String> {
+    let listener = bind_loopback(port)?;
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    on_ready(listener.local_addr().map_err(|e| e.to_string())?.port());
+    let deadline = Instant::now() + timeout;
+    loop {
+        if cancel.load(Ordering::SeqCst) { return Err("Sign-in was cancelled.".into()); }
+        if Instant::now() >= deadline { return Err("Timed out waiting for the sign-in to finish.".into()); }
+        match listener.accept() {
+            Ok((stream, _)) => { if let Some(target) = answer(stream) { return Ok(target); } }
+            Err(e) if e.kind() == ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(40)),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+}
+
+/// Starts listening, tells the page when it is ready (so the page can open the browser), then returns the redirect target.
+#[tauri::command]
+async fn oauth_loopback(state: State<'_, OAuthState>, port: u16, timeout_secs: u64, on_ready: Channel<u16>) -> Result<String, String> {
+    let flag = Arc::new(AtomicBool::new(false));
+    if let Some(old) = state.cancel.lock().unwrap().replace(flag.clone()) { old.store(true, Ordering::SeqCst); }
+    tauri::async_runtime::spawn_blocking(move || {
+        wait_for_callback(port, Duration::from_secs(timeout_secs.clamp(10, 900)), &flag, |p| { let _ = on_ready.send(p); })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn oauth_loopback_cancel(state: State<'_, OAuthState>) {
+    if let Some(flag) = state.cancel.lock().unwrap().take() { flag.store(true, Ordering::SeqCst); }
+}
+
 /// A suggested file name without path separators or control characters.
 fn safe_file_name(name: &str) -> String {
     let cleaned: String = name
@@ -50,7 +137,48 @@ fn safe_file_name(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::safe_file_name;
+    use super::{safe_file_name, wait_for_callback};
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{mpsc, Arc};
+    use std::time::Duration;
+
+    fn request(port: u16, target: &str) -> String {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(s, "GET {target} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap();
+        out
+    }
+
+    #[test]
+    fn callback_returns_the_redirect_target_and_ignores_other_requests() {
+        let (tx, rx) = mpsc::channel();
+        let handle = std::thread::spawn(move || {
+            let cancel = AtomicBool::new(false);
+            wait_for_callback(0, Duration::from_secs(10), &cancel, move |p| { tx.send(p).unwrap(); })
+        });
+        let port = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(request(port, "/favicon.ico").starts_with("HTTP/1.1 404"));
+        assert!(request(port, "/callbackx?code=evil").starts_with("HTTP/1.1 404"));
+        let ok = request(port, "/callback?code=abc&state=xyz");
+        assert!(ok.starts_with("HTTP/1.1 200") && ok.contains("Signed in"));
+        assert!(!ok.contains("abc"), "the page must not echo the code");
+        assert_eq!(handle.join().unwrap(), Ok("/callback?code=abc&state=xyz".to_string()));
+    }
+
+    #[test]
+    fn times_out_and_can_be_cancelled() {
+        let cancel = AtomicBool::new(false);
+        assert_eq!(wait_for_callback(0, Duration::from_millis(150), &cancel, |_| {}), Err("Timed out waiting for the sign-in to finish.".to_string()));
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let flag = cancelled.clone();
+        let handle = std::thread::spawn(move || wait_for_callback(0, Duration::from_secs(30), &flag, |_| {}));
+        std::thread::sleep(Duration::from_millis(100));
+        cancelled.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(handle.join().unwrap(), Err("Sign-in was cancelled.".to_string()));
+    }
 
     #[test]
     fn file_names_cannot_escape_or_be_empty() {
@@ -69,7 +197,8 @@ pub fn run() {
         .plugin(tauri_plugin_websocket::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![report, trace, save_text_file])
+        .manage(OAuthState::default())
+        .invoke_handler(tauri::generate_handler![report, trace, save_text_file, oauth_loopback, oauth_loopback_cancel])
         .run(tauri::generate_context!())
         .expect("error while running Inspectman");
 }

@@ -1,7 +1,7 @@
 {
   "first": {
-    "when": "2026-12-01T05:58:32.775Z",
-    "passed": 28,
+    "when": "2026-12-01T06:27:27.458Z",
+    "passed": 29,
     "failed": 0,
     "checks": [
       {
@@ -32,10 +32,10 @@
         "name": "storage-persists-between-launches",
         "ok": true,
         "detail": {
-          "previousLocalStorage": "ls-1796103921834-pibvat",
-          "previousIndexedDB": "idb-1796103921847-f2pavz",
-          "wroteLocalStorage": "ls-1796104703495-dpgtkm",
-          "wroteIndexedDB": "idb-1796104703508-memscm"
+          "previousLocalStorage": "ls-1796105360466-s0fvls",
+          "previousIndexedDB": "idb-1796105360479-7rwowg",
+          "wroteLocalStorage": "ls-1796106438169-ilej7d",
+          "wroteIndexedDB": "idb-1796106438190-il3hdv"
         }
       },
       {
@@ -51,8 +51,8 @@
         "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
         "ok": true,
         "detail": {
-          "ms": 3004,
-          "ticks": 56,
+          "ms": 3003,
+          "ticks": 57,
           "error": "Script timed out after 3s",
           "backend": "wasm",
           "enginesHealthyAfter": true
@@ -83,6 +83,13 @@
         }
       },
       {
+        "name": "http-has-no-hidden-cookie-jar (cookies from one response must not reappear on the next request)",
+        "ok": true,
+        "detail": {
+          "cookieSeenByServer": null
+        }
+      },
+      {
         "name": "http-redirects-can-be-followed-or-observed",
         "ok": true,
         "detail": {
@@ -100,7 +107,7 @@
         "name": "http-request-can-be-aborted",
         "ok": true,
         "detail": {
-          "abortedAfterMs": 308,
+          "abortedAfterMs": 306,
           "error": "Request cancelled"
         }
       },
@@ -111,7 +118,7 @@
           "events": 4,
           "chunks": 4,
           "firstChunkMs": 179,
-          "totalMs": 630
+          "totalMs": 628
         }
       },
       {
@@ -137,7 +144,7 @@
         "ok": true,
         "detail": {
           "status": 200,
-          "durationMs": 38,
+          "durationMs": 31,
           "protocol": "—"
         }
       },
@@ -145,7 +152,7 @@
         "name": "app-send-multipart-file-upload",
         "ok": true,
         "detail": {
-          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryDinUdfNbfCLBHXAD"
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryljMz9WAALl0dBrWt"
         }
       },
       {
@@ -263,8 +270,8 @@
     ]
   },
   "second": {
-    "when": "2026-12-01T05:58:43.723Z",
-    "passed": 28,
+    "when": "2026-12-01T06:27:38.355Z",
+    "passed": 29,
     "failed": 0,
     "checks": [
       {
@@ -295,10 +302,10 @@
         "name": "storage-persists-between-launches",
         "ok": true,
         "detail": {
-          "previousLocalStorage": "ls-1796104703495-dpgtkm",
-          "previousIndexedDB": "idb-1796104703508-memscm",
-          "wroteLocalStorage": "ls-1796104714603-hp1gyq",
-          "wroteIndexedDB": "idb-1796104714619-rsd7ta"
+          "previousLocalStorage": "ls-1796106438169-ilej7d",
+          "previousIndexedDB": "idb-1796106438190-il3hdv",
+          "wroteLocalStorage": "ls-1796106449161-6wap9j",
+          "wroteIndexedDB": "idb-1796106449181-gsm2t8"
         }
       },
       {
@@ -314,8 +321,8 @@
         "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
         "ok": true,
         "detail": {
-          "ms": 3002,
-          "ticks": 56,
+          "ms": 3003,
+          "ticks": 57,
           "error": "Script timed out after 3s",
           "backend": "wasm",
           "enginesHealthyAfter": true
@@ -346,6 +353,13 @@
         }
       },
       {
+        "name": "http-has-no-hidden-cookie-jar (cookies from one response must not reappear on the next request)",
+        "ok": true,
+        "detail": {
+          "cookieSeenByServer": null
+        }
+      },
+      {
         "name": "http-redirects-can-be-followed-or-observed",
         "ok": true,
         "detail": {
@@ -363,7 +377,7 @@
         "name": "http-request-can-be-aborted",
         "ok": true,
         "detail": {
-          "abortedAfterMs": 308,
+          "abortedAfterMs": 309,
           "error": "Request cancelled"
         }
       },
@@ -374,7 +388,7 @@
           "events": 4,
           "chunks": 4,
           "firstChunkMs": 172,
-          "totalMs": 623
+          "totalMs": 626
         }
       },
       {
@@ -400,7 +414,7 @@
         "ok": true,
         "detail": {
           "status": 200,
-          "durationMs": 22,
+          "durationMs": 38,
           "protocol": "—"
         }
       },
@@ -408,7 +422,7 @@
         "name": "app-send-multipart-file-upload",
         "ok": true,
         "detail": {
-          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryminHbGuq2s0NWTX4"
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryBa5MBBIa8KFEUarG"
         }
       },
       {

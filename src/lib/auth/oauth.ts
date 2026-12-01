@@ -59,7 +59,11 @@ export async function generatePkce(verifier?: string): Promise<{ verifier: strin
   return { verifier: v, challenge: b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))) }
 }
 
-export const redirectUri = () => (isExtension && typeof chrome !== 'undefined' && chrome.identity?.getRedirectURL ? chrome.identity.getRedirectURL('oauth') : new URL('oauth-callback.html', location.href).href)
+/** Desktop app: the provider redirects the system browser back to this fixed loopback address (RFC 8252). */
+export const DESKTOP_OAUTH_PORT = 53682
+const DESKTOP_REDIRECT = `http://127.0.0.1:${DESKTOP_OAUTH_PORT}/callback`
+
+export const redirectUri = () => (isDesktop() ? DESKTOP_REDIRECT : isExtension && typeof chrome !== 'undefined' && chrome.identity?.getRedirectURL ? chrome.identity.getRedirectURL('oauth') : new URL('oauth-callback.html', location.href).href)
 
 export function buildAuthUrl(c: OAuthConfig, resolve: (s: string) => string, state: string, challenge: string | undefined, redirect: string): string {
   const u = new URL(resolve(c.authUrl.trim()))
@@ -72,8 +76,28 @@ export function buildAuthUrl(c: OAuthConfig, resolve: (s: string) => string, sta
   return u.href
 }
 
+/** Desktop: the system browser does the sign-in; a loopback listener in the app receives the redirect. */
+async function launchDesktopSignIn(authUrl: string): Promise<string> {
+  const [{ Channel, invoke }, { openUrl }] = await Promise.all([import('@tauri-apps/api/core'), import('@tauri-apps/plugin-opener')])
+  const ready = new Channel<number>()
+  const waiting = invoke<string>('oauth_loopback', { port: DESKTOP_OAUTH_PORT, timeoutSecs: 300, onReady: ready })
+  const reason = (e: unknown) => new OAuthError(typeof e === 'string' ? e : e instanceof Error ? e.message : 'Sign-in failed.')
+  // Open the browser only once the listener is up. If binding the port fails, `waiting` rejects first.
+  try { await Promise.race([new Promise<void>((resolve) => { ready.onmessage = () => resolve() }), waiting.then(() => undefined)]) } catch (e) { throw reason(e) }
+  try { await openUrl(authUrl) } catch (e) { void invoke('oauth_loopback_cancel'); throw new OAuthError(`Could not open your browser: ${reason(e).message}`) }
+  try { return `http://127.0.0.1:${DESKTOP_OAUTH_PORT}${await waiting}` } catch (e) { throw reason(e) }
+}
+
+/** Gives up a sign-in that is waiting for the browser (desktop). */
+export async function cancelSignIn() {
+  if (!isDesktop()) return
+  const { invoke } = await import('@tauri-apps/api/core')
+  await invoke('oauth_loopback_cancel').catch(() => undefined)
+}
+
 /** Opens the provider's sign-in page and resolves with the redirect URL it ends up at. */
 async function launchSignIn(authUrl: string): Promise<string> {
+  if (isDesktop()) return launchDesktopSignIn(authUrl)
   if (isExtension && typeof chrome !== 'undefined' && chrome.identity?.launchWebAuthFlow) {
     const res = await chrome.identity.launchWebAuthFlow({ url: authUrl, interactive: true })
     if (!res) throw new OAuthError('Sign-in was cancelled.')

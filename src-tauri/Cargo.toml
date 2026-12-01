@@ -14,7 +14,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 # `unsafe-headers` lets requests carry headers a browser forbids (Cookie, Origin, Referer, ...).
-tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
+# The plugin's default `cookies` feature is OFF on purpose: it keeps a hidden, persistent cookie jar that silently
+# replays cookies from earlier responses. Inspectman has its own visible cookie jar (src/lib/cookie-jar.ts).
+tauri-plugin-http = { version = "2", default-features = false, features = ["unsafe-headers", "rustls-tls", "http2", "charset", "system-proxy"] }
 tauri-plugin-websocket = "2"
 # Native "Save as…" dialog (used from Rust only, so the page never chooses a path to write to).
 tauri-plugin-dialog = "2"

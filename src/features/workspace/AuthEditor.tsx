@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Controls'
 import { useCopy } from '@/hooks/use-copy'
 import { resolveVars } from '@/lib/client/vars'
-import { acquireTokenSilently, authorizeWithCode, emptyOAuth, redirectUri, type OAuthTokens } from '@/lib/auth/oauth'
+import { acquireTokenSilently, authorizeWithCode, cancelSignIn, emptyOAuth, redirectUri, type OAuthTokens } from '@/lib/auth/oauth'
+import { isDesktop } from '@/lib/env'
 import { toast } from '@/stores/toast-store'
 import type { Auth, AuthType, AwsAuth, OAuthConfig } from '@/types/workspace'
 
@@ -60,12 +61,13 @@ function OAuthSection({ auth, onChange, vars }: { auth: Auth; onChange: (a: Auth
       {o.grant === 'authorization_code' && (
         <>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={o.usePkce} onChange={(e) => set({ usePkce: e.target.checked })} className="h-3.5 w-3.5 accent-[rgb(var(--primary))]" />Use PKCE (S256) — recommended</label>
-          <p className="rounded-lg border border-border bg-surface p-2.5 text-xs text-muted">Register this redirect URI with your provider: <button type="button" className="mono break-all text-fg underline decoration-dotted" onClick={() => copy(redirectUri(), 'Redirect URI copied')}>{redirectUri()}</button></p>
+          <p className="rounded-lg border border-border bg-surface p-2.5 text-xs text-muted">Register this redirect URI with your provider: <button type="button" className="mono break-all text-fg underline decoration-dotted" onClick={() => copy(redirectUri(), 'Redirect URI copied')}>{redirectUri()}</button>{isDesktop() && <> Your default browser opens for the sign-in; Inspectman listens on this address (this computer only) for the redirect.</>}</p>
         </>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" onClick={() => void getToken()} disabled={busy || !o.tokenUrl.trim()}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}Get New Access Token</Button>
+        {busy && isDesktop() && o.grant === 'authorization_code' && <Button variant="ghost" onClick={() => void cancelSignIn()}>Cancel sign-in</Button>}
         <span className="text-2xs text-muted">Tokens are also fetched or refreshed automatically when you Send.</span>
       </div>
       {o.accessToken && (

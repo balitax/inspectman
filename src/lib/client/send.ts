@@ -1,4 +1,5 @@
 import { isDesktop, isExtension } from '@/lib/env'
+import { cookieHeaderFor, storeResponseCookies } from '@/lib/cookie-jar'
 import { httpFetch, networkErrorDetail } from '@/lib/transport/http'
 import { statusTextFor } from '@/data/mock-requests'
 import { ruleMatches } from '@/lib/match'
@@ -80,6 +81,12 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
     const signed = await signAwsV4({ method: req.method, url: u.href, headers: req.headers, body: req.multipart ? 'UNSIGNED-PAYLOAD' : req.body, accessKey: s.accessKey, secretKey: s.secretKey, sessionToken: s.sessionToken || undefined, region: s.region, service: s.service })
     sendHeaders = [...req.headers.filter((h) => !/^(authorization|x-amz-date|x-amz-security-token|x-amz-content-sha256)$/i.test(h.name)), ...signed.headers]
   }
+  // Desktop: the app's own cookie jar (the browser and the extension have theirs). An explicit Cookie header always wins.
+  const jarOn = isDesktop() && !!opts.sendCookies
+  if (jarOn && !sendHeaders.some((h) => h.name.toLowerCase() === 'cookie')) {
+    const cookie = cookieHeaderFor(u)
+    if (cookie) sendHeaders = [...sendHeaders, { name: 'Cookie', value: cookie }]
+  }
   common.requestHeaders = sendHeaders
 
   // Our own abort controller so we can add a timeout on top of the caller's cancel signal.
@@ -107,12 +114,17 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
       if (challenge) {
         await res.arrayBuffer() // drain the 401 so the connection can be reused
         const authorization = await digestAuthorization({ challenge, method: req.method, uri: u.pathname + u.search, username: req.signing.username, password: req.signing.password, body: req.body })
-        sendHeaders = [...req.headers.filter((h) => h.name.toLowerCase() !== 'authorization'), { name: 'Authorization', value: authorization }]
+        sendHeaders = [...sendHeaders.filter((h) => h.name.toLowerCase() !== 'authorization'), { name: 'Authorization', value: authorization }]
         common.requestHeaders = sendHeaders
         res = await attempt(sendHeaders)
       }
     }
     buf = await res.arrayBuffer()
+    if (jarOn) {
+      const h = res.headers as Headers & { getSetCookie?: () => string[] }
+      const setCookies = typeof h.getSetCookie === 'function' ? h.getSetCookie() : []
+      if (setCookies.length) storeResponseCookies(u, setCookies)
+    }
   } catch (e) {
     if (timedOut) throw new SendError(`Request timed out after ${req.timeoutMs} ms.`)
     if (e instanceof DOMException && e.name === 'AbortError') throw e

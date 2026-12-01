@@ -131,6 +131,12 @@ async function main() {
     return { ok, detail: got }
   })
 
+  await check('http-has-no-hidden-cookie-jar (cookies from one response must not reappear on the next request)', async () => {
+    await pluginFetch(`${HTTP}/setcookie`)
+    const echo = (await (await pluginFetch(`${HTTP}/echo`)).json()) as { headers: Record<string, string> }
+    return { ok: !('cookie' in echo.headers), detail: { cookieSeenByServer: echo.headers.cookie ?? null } }
+  })
+
   await check('http-redirects-can-be-followed-or-observed', async () => {
     const follow = await pluginFetch(`${HTTP}/redirect`)
     const followed = { status: follow.status, body: await follow.text() }

@@ -4,7 +4,7 @@ import { Button, IconButton } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Controls'
 import { Dialog } from '@/components/ui/Dialog'
 import { buildResolved } from '@/lib/client/build'
-import { listCookies, removeCookie, saveCookie, type BrowserCookie } from '@/lib/cookies'
+import { cookieStoreNote, listCookies, removeCookie, saveCookie, type BrowserCookie } from '@/lib/cookies'
 import { toast } from '@/stores/toast-store'
 import { requestContext, useWorkspaceStore } from '@/stores/workspace-store'
 
@@ -78,14 +78,14 @@ function Manager() {
         <label className="flex items-center gap-1 text-xs text-muted"><input type="checkbox" checked={draft.secure} onChange={(e) => setDraft({ ...draft, secure: e.target.checked })} className="h-3.5 w-3.5 accent-[rgb(var(--primary))]" />Secure</label>
         <Button type="submit"><Plus className="h-3.5 w-3.5" />Add cookie</Button>
       </form>
-      <p className="text-2xs text-muted">These are your real browser cookies for the domain. Turn on <span className="text-fg">Settings → Send browser cookies with requests</span> to include them when sending from the Workspace.</p>
+      <p className="text-2xs text-muted">{cookieStoreNote()}</p>
     </div>
   )
 }
 
 export function CookiesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Cookies" className="w-[min(860px,calc(100vw-24px))]" description="View and edit cookies stored in this browser (extension only)." footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
+    <Dialog open={open} onClose={onClose} title="Cookies" className="w-[min(860px,calc(100vw-24px))]" description="View and edit the cookies Inspectman can send (extension and desktop app)." footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
       {open && <Manager />}
     </Dialog>
   )
