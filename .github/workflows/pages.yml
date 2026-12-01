@@ -27,5 +27,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      # GitHub can take a few seconds to list a freshly uploaded artifact; deploying immediately sometimes fails with "Found 0 artifacts".
+      - name: Wait for the artifact to be listed
+        run: sleep 15
       - id: deployment
         uses: actions/deploy-pages@v5
