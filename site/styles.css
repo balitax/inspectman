@@ -194,3 +194,108 @@ code, kbd { font-family: var(--mono); font-size: .88em; }
   .trace .l { opacity: 1; transform: none; animation: none; }
   .btn, .arrow { transition: none; }
 }
+
+/* =====================================================================
+   Motion
+   One orchestrated page load, scroll reveals, and small answers to hover.
+   Everything below is disabled for prefers-reduced-motion.
+   ===================================================================== */
+:root { --ease: cubic-bezier(.2, .8, .2, 1); }
+
+/* ---- Page load (CSS only, so it works before any script runs) ---- */
+.hero h1 .ln { display: block; overflow: hidden; padding-bottom: .12em; margin-bottom: -.12em; }
+.hero h1 .ln > span { display: block; animation: rise 1s var(--ease) var(--d, 0s) both; }
+@keyframes rise { from { transform: translateY(108%); } to { transform: none; } }
+.hero .lead { animation: fade-up .9s var(--ease) .35s both; }
+.hero .cta { animation: fade-up .9s var(--ease) .5s both; }
+.hero .fine { animation: fade-up .9s var(--ease) .62s both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.stage .window { animation: stage-in 1.2s var(--ease) .6s both; transform-origin: 50% 0; }
+@keyframes stage-in { from { opacity: 0; transform: translateY(46px) scale(.975); } to { opacity: 1; transform: none; } }
+.trace .m, .trace .s { display: inline-block; }
+.trace .s.ok { animation: pop .5s var(--ease) 1.25s both; }
+@keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+/* ---- Live traffic panel in the hero ---- */
+.wire { display: none; }
+@media (min-width: 1240px) {
+  .wire { display: block; position: absolute; top: clamp(70px, 7vw, 108px); right: var(--gut); width: 420px; background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 56px -28px rgba(19,24,49,.35), 0 6px 16px -10px rgba(19,24,49,.18); padding: 14px 16px 10px; animation: fade-up 1s var(--ease) .9s both; }
+}
+.wire-head { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); font: 600 .78rem/1 var(--body); color: var(--ink-2); }
+.wire-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: live 1.8s ease-in-out infinite; }
+@keyframes live { 0%, 100% { box-shadow: 0 0 0 0 rgba(19,138,85,.45); } 50% { box-shadow: 0 0 0 6px rgba(19,138,85,0); } }
+.wire-n { margin-left: auto; font: 500 .75rem/1 var(--mono); font-variant-numeric: tabular-nums; }
+.wire-list { height: calc(6 * 34px); overflow: hidden; display: flex; flex-direction: column; }
+.w-row { flex: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) 118px 30px; gap: 8px; align-items: center; height: 34px; font: 500 .72rem/1 var(--mono); color: var(--ink); transition: height .45s var(--ease), opacity .45s var(--ease); }
+.w-row.out { height: 0; opacity: 0; }
+.w-row.in { animation: row-in .5s var(--ease) both; }
+@keyframes row-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.w-m { font-weight: 700; }
+.w-m.get { color: var(--get); } .w-m.post { color: var(--ok); } .w-m.put { color: #c77a00; } .w-m.delete { color: #d92d3a; }
+.w-p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); line-height: 1.7; }
+.w-t { position: relative; height: 8px; background: var(--paper-2); border-radius: 4px; overflow: hidden; }
+.w-t i { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--ok); transform-origin: left; transform: scaleX(0); }
+.w-row.in .w-t i { animation: grow .9s var(--ease) .2s forwards; }
+.w-row:not(.in) .w-t i { transform: none; }
+@keyframes grow { to { transform: scaleX(1); } }
+.w-c { text-align: right; font-weight: 700; color: var(--ok); }
+.w-row.in .w-c { animation: fade-in .4s ease 1s both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.w-row.s3 .w-t i { background: var(--get); } .w-row.s3 .w-c { color: var(--get); }
+.w-row.s4 .w-t i { background: #d98a00; } .w-row.s4 .w-c { color: #c77a00; }
+.w-row.s5 .w-t i { background: #d92d3a; } .w-row.s5 .w-c { color: #d92d3a; }
+
+/* ---- Nav ---- */
+.nav { transition: box-shadow .25s, background-color .25s; }
+.nav.scrolled { box-shadow: 0 1px 0 var(--line), 0 10px 30px -20px rgba(19,24,49,.35); background: color-mix(in srgb, var(--paper) 94%, transparent); }
+.links a[aria-current="true"] { color: var(--ink); border-bottom-color: var(--red); }
+
+/* ---- Scroll reveals (only when script runs; see app.js) ---- */
+.js .reveal { opacity: 0; transform: translateY(26px); transition: opacity .8s var(--ease), transform .9s var(--ease); transition-delay: calc(var(--i, 0) * 90ms); }
+.js .reveal.in { opacity: 1; transform: none; }
+.js .reveal-win { transform: translateY(40px) scale(.97); transform-origin: 50% 0; }
+.js .reveal-win.in { transform: none; }
+
+/* lines that draw themselves */
+.facts li, .git-points > div, .web { border-top: 0; position: relative; }
+.facts li::before, .git-points > div::before, .web::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1.5px; background: var(--ink); transform-origin: left; }
+.git-points > div::before { height: 1px; background: rgba(255,255,255,.18); }
+.js .facts li::before, .js .git-points > div::before, .js .web::before { transform: scaleX(0); transition: transform 1.1s var(--ease) calc(var(--i, 0) * 90ms + .1s); }
+.js .facts li.in::before, .js .git-points > div.in::before, .js .web.in::before { transform: scaleX(1); }
+.facts li { padding-top: 14px; } .git-points > div { padding-top: 18px; } .web { padding-top: 18px; }
+
+/* list ticks slide in behind their text */
+.ticks li::before { transform-origin: left; }
+.js .ticks li.reveal::before { transform: scaleX(0); transition: transform .6s var(--ease) calc(var(--i, 0) * 90ms + .35s); }
+.js .ticks li.reveal.in::before { transform: scaleX(1); }
+
+/* install steps: the numbers pop in */
+.js .steps li.reveal::before { transform: scale(0); transition: transform .5s var(--ease) calc(var(--i, 0) * 120ms + .2s); }
+.js .steps li.reveal.in::before { transform: scale(1); }
+
+/* ---- Hover and focus answers ---- */
+.btn-primary { box-shadow: 0 8px 20px -10px rgba(225,19,72,.7); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 26px -12px rgba(225,19,72,.8); }
+.btn:not(.btn-primary):hover { transform: translateY(-2px); }
+.btn:active { transform: translateY(0); }
+.strip figure .window { transition: transform .5s var(--ease), box-shadow .5s var(--ease); }
+.strip figure .window img { transition: transform .8s var(--ease); }
+.strip figure:hover .window { transform: translateY(-8px); box-shadow: 0 34px 70px -28px rgba(19,24,49,.5); }
+.strip figure:hover .window img { transform: scale(1.025); }
+.arrow:active { transform: scale(.92); }
+.copy-btn { transition: background-color .15s, transform .15s; }
+.copy-btn:active { transform: scale(.95); }
+
+/* a gentle parallax on the hero screenshot where the browser supports scroll-driven animations */
+@supports (animation-timeline: view()) {
+  .stage .window { animation: stage-in 1.2s var(--ease) .6s both; }
+  .stage { animation: drift linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
+  @keyframes drift { to { transform: translateY(-36px); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .js .reveal, .js .reveal-win { opacity: 1; transform: none; }
+  .js .facts li::before, .js .git-points > div::before, .js .web::before, .js .ticks li.reveal::before, .js .steps li.reveal::before { transform: none; }
+  .w-t i { transform: none; }
+}

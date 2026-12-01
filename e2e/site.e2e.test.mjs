@@ -72,12 +72,44 @@ describe('landing page', () => {
     } finally { await page.close() }
   })
 
+  it('scroll reveals never leave content stuck invisible, at any width', async () => {
+    for (const width of [1440, 390]) {
+      const { page } = await open(width)
+      try {
+        expect(await page.$$eval('.reveal', (e) => e.length)).toBeGreaterThan(30)
+        const total = await page.evaluate(() => document.documentElement.scrollHeight)
+        for (let y = 0; y < total; y += 500) { await page.evaluate((y) => window.scrollTo(0, y), y); await sleep(180) }
+        await sleep(1200)
+        expect(await page.$$eval('.reveal:not(.in)', (e) => e.map((x) => x.className))).toEqual([])
+        expect(await page.$$eval('.reveal', (els) => els.filter((e) => getComputedStyle(e).opacity !== '1').length)).toBe(0)
+      } finally { await page.close() }
+    }
+  })
+
+  it('the hero shows a live traffic log that keeps moving (wide screens only)', async () => {
+    const { page } = await open(1440)
+    try {
+      expect(await page.$$eval('.w-row', (r) => r.length)).toBe(6)
+      const first = await page.$eval('#wire-n', (e) => parseInt(e.textContent, 10))
+      await sleep(5600)
+      expect(await page.$eval('#wire-n', (e) => parseInt(e.textContent, 10))).toBeGreaterThan(first)
+      expect(await page.$$eval('.w-row:not(.out)', (r) => r.length)).toBe(6)   // old rows leave as new ones arrive
+    } finally { await page.close() }
+    const narrow = await open(1000)
+    try { expect(await narrow.page.$eval('#wire', (w) => getComputedStyle(w).display)).toBe('none') } finally { await narrow.page.close() }
+  })
+
   it('respects reduced motion (trace visible immediately)', async () => {
     const page = await browser.newPage()
     try {
       await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
-      await page.goto(base, { waitUntil: 'domcontentloaded' })
+      await page.goto(base, { waitUntil: 'load' })
       expect(await page.$$eval('.trace .l', (ls) => ls.map((l) => getComputedStyle(l).opacity))).toEqual(['1', '1', '1'])
+      // everything is visible without scrolling or waiting, and the live log is static
+      expect(await page.$$eval('.reveal', (els) => els.filter((e) => getComputedStyle(e).opacity !== '1').length)).toBe(0)
+      const n = await page.$eval('#wire-n', (e) => e.textContent)
+      await sleep(3200)
+      expect(await page.$eval('#wire-n', (e) => e.textContent)).toBe(n)
     } finally { await page.close() }
   })
 })

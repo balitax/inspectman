@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+- Landing page: staged page-load sequence, a live traffic log in the hero, scroll reveals and hover details (all disabled for reduced motion).
+
 ## [0.2.0] - 2026-12-01
 
 Team collaboration and generated API docs.

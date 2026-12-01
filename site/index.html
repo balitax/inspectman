@@ -6,6 +6,7 @@
 <title>Inspectman: an API client and HTTP inspector for your browser</title>
 <meta name="description" content="Build and send requests, capture what a page really sends, and share collections with your team through Git. Free, open source, no account and no backend.">
 <meta name="theme-color" content="#F3F5F9">
+<script>document.documentElement.classList.add("js")</script>
 <link rel="icon" type="image/png" href="img/favicon.png">
 
 <meta property="og:type" content="website">
@@ -37,13 +38,15 @@
 
 <main id="main">
 <header class="hero wrap" id="top">
-  <h1>Your API traffic.<br>Under control.</h1>
+  <h1><span class="ln"><span style="--d:.05s">Your API traffic.</span></span><span class="ln"><span style="--d:.18s">Under control.</span></span></h1>
   <p class="lead">Inspectman is an API client and HTTP inspector that lives in your browser. Build requests, capture what a page really sends, and share collections with your team through Git. No account, no backend.</p>
   <div class="cta">
     <a class="btn btn-primary" href="https://github.com/balitax/inspectman/releases/latest">Download the Chrome extension</a>
     <a class="btn" href="https://github.com/balitax/inspectman">View on GitHub</a>
   </div>
   <p class="fine">Free and open source under the MIT license. Works in Chrome 114 and newer, or run the web app yourself.</p>
+
+  <div class="wire" id="wire" aria-hidden="true"></div>
 
   <figure class="stage">
     <div class="window"><img src="img/workspace.webp" width="2160" height="1350" alt="The Inspectman workspace: a request with highlighted variables and a JSON response" fetchpriority="high"></div>
