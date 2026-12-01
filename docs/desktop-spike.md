@@ -75,7 +75,7 @@ Done: the transport layer (`src/lib/transport/`), native HTTP for send, SSE, OAu
 
 Found along the way:
 - `tauri-plugin-http` ships a **persistent, automatic cookie jar** (`.cookies` in the app data directory) that replays cookies from earlier responses. The spike check `http-has-no-hidden-cookie-jar` failed with `Cookie: b=2; a=1` until the plugin's `cookies` feature was switched off.
-- Connection failures from the HTTP plugin carry no cause ("error sending request for url (...)"); WebSocket failures do ("Connection refused (os error 61)"). Showing the HTTP cause needs a small Rust command instead of the plugin.
-- Redirects are followed inside the plugin, so cookies set on intermediate hops are not captured.
+- Connection failures from the HTTP plugin carry no cause ("error sending request for url (...)"); WebSocket failures do ("Connection refused (os error 61)"). Fixed with a small Rust command, `diagnose_connection`, that the app asks after a failure (one HEAD request, no redirects; returns the error chain, e.g. `Connection refused (os error 61)`).
+- Redirects were followed inside the plugin, so cookies set on intermediate hops were lost. The app now follows them itself (`maxRedirections: 0`, up to 10 hops): cookies are stored per hop, `Authorization` and explicit `Cookie` are not carried to another origin, 301/302 on POST and 303 become GET, 307/308 keep method and body, and the chain shows in the Overview tab.
 
-Not yet: application menu, signing and notarization, automatic updates, redirect handling in the app (to show the chain and keep cookies from each hop), proxy and certificate settings.
+Not yet: application menu, signing and notarization, automatic updates, proxy and certificate settings.

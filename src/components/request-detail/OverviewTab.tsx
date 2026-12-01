@@ -39,6 +39,13 @@ export function OverviewTab({ r }: { r: HttpRequest }) {
         <Row label="Remote address" mono>{r.remoteAddress}</Row>
         <Row label="Protocol" mono>{r.protocol}</Row>
         {r.contentType && <Row label="Content type" mono>{r.contentType}</Row>}
+        {r.redirects && r.redirects.length > 0 && (
+          <Row label="Redirects">
+            <ol className="space-y-0.5 font-mono text-xs">
+              {r.redirects.map((h, i) => <li key={i} className="break-all"><span className="text-muted">{h.status}</span> → {h.url}</li>)}
+            </ol>
+          </Row>
+        )}
       </dl>
     </div>
   )

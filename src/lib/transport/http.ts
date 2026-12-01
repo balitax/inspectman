@@ -33,3 +33,15 @@ export function networkErrorDetail(e: unknown): string {
   const raw = e instanceof Error ? e.message : typeof e === 'string' ? e : ''
   return raw.replace(/^error sending request for url \([^)]*\):?\s*/i, '').trim()
 }
+
+/**
+ * Desktop only: asks the native side why a connection failed (DNS, refused, certificate, timeout).
+ * The HTTP plugin hides the cause. Returns `undefined` on the web or when nothing more is known.
+ */
+export async function diagnoseConnection(url: string): Promise<string | undefined> {
+  if (!isDesktop()) return undefined
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    return (await invoke<string | null>('diagnose_connection', { url })) ?? undefined
+  } catch { return undefined }
+}

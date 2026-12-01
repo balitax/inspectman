@@ -1,7 +1,7 @@
 {
   "first": {
-    "when": "2026-12-01T06:27:27.458Z",
-    "passed": 29,
+    "when": "2026-12-01T07:33:58.496Z",
+    "passed": 30,
     "failed": 0,
     "checks": [
       {
@@ -32,10 +32,10 @@
         "name": "storage-persists-between-launches",
         "ok": true,
         "detail": {
-          "previousLocalStorage": "ls-1796105360466-s0fvls",
-          "previousIndexedDB": "idb-1796105360479-7rwowg",
-          "wroteLocalStorage": "ls-1796106438169-ilej7d",
-          "wroteIndexedDB": "idb-1796106438190-il3hdv"
+          "previousLocalStorage": "ls-1796106449161-6wap9j",
+          "previousIndexedDB": "idb-1796106449181-gsm2t8",
+          "wroteLocalStorage": "ls-1796110429164-1dvo0f",
+          "wroteIndexedDB": "idb-1796110429193-2rw81a"
         }
       },
       {
@@ -51,7 +51,7 @@
         "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
         "ok": true,
         "detail": {
-          "ms": 3003,
+          "ms": 3004,
           "ticks": 57,
           "error": "Script timed out after 3s",
           "backend": "wasm",
@@ -117,8 +117,8 @@
         "detail": {
           "events": 4,
           "chunks": 4,
-          "firstChunkMs": 179,
-          "totalMs": 628
+          "firstChunkMs": 169,
+          "totalMs": 621
         }
       },
       {
@@ -144,7 +144,7 @@
         "ok": true,
         "detail": {
           "status": 200,
-          "durationMs": 31,
+          "durationMs": 43,
           "protocol": "—"
         }
       },
@@ -152,7 +152,7 @@
         "name": "app-send-multipart-file-upload",
         "ok": true,
         "detail": {
-          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryljMz9WAALl0dBrWt"
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundary7rAfpe7k8PDf5ePW"
         }
       },
       {
@@ -161,6 +161,19 @@
         "detail": {
           "redirect": 200,
           "missing": 404
+        }
+      },
+      {
+        "name": "app-send-redirect-hops-keep-their-cookies-and-show-the-chain",
+        "ok": true,
+        "detail": {
+          "body": "cookie:hop=1",
+          "redirects": [
+            {
+              "status": 302,
+              "url": "http://127.0.0.1:47123/hop2"
+            }
+          ]
         }
       },
       {
@@ -185,7 +198,7 @@
         "name": "app-send-unreachable-host-gives-a-clear-message (no CORS talk)",
         "ok": true,
         "detail": {
-          "message": "Could not get a response from 127.0.0.1:1. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.",
+          "message": "Could not get a response from 127.0.0.1:1. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid. | Details: error sending request for url (http://127.0.0.1:1/): client error (Connect): tcp connect error: Connection refused (os error 61)",
           "nativeClientSaid": "error sending request for url (http://127.0.0.1:1/)"
         }
       },
@@ -270,8 +283,8 @@
     ]
   },
   "second": {
-    "when": "2026-12-01T06:27:38.355Z",
-    "passed": 29,
+    "when": "2026-12-01T07:34:10.555Z",
+    "passed": 30,
     "failed": 0,
     "checks": [
       {
@@ -302,10 +315,10 @@
         "name": "storage-persists-between-launches",
         "ok": true,
         "detail": {
-          "previousLocalStorage": "ls-1796106438169-ilej7d",
-          "previousIndexedDB": "idb-1796106438190-il3hdv",
-          "wroteLocalStorage": "ls-1796106449161-6wap9j",
-          "wroteIndexedDB": "idb-1796106449181-gsm2t8"
+          "previousLocalStorage": "ls-1796110429164-1dvo0f",
+          "previousIndexedDB": "idb-1796110429193-2rw81a",
+          "wroteLocalStorage": "ls-1796110440340-q7h5ae",
+          "wroteIndexedDB": "idb-1796110440355-ilqa64"
         }
       },
       {
@@ -321,8 +334,8 @@
         "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
         "ok": true,
         "detail": {
-          "ms": 3003,
-          "ticks": 57,
+          "ms": 3006,
+          "ticks": 56,
           "error": "Script timed out after 3s",
           "backend": "wasm",
           "enginesHealthyAfter": true
@@ -377,7 +390,7 @@
         "name": "http-request-can-be-aborted",
         "ok": true,
         "detail": {
-          "abortedAfterMs": 309,
+          "abortedAfterMs": 305,
           "error": "Request cancelled"
         }
       },
@@ -387,8 +400,8 @@
         "detail": {
           "events": 4,
           "chunks": 4,
-          "firstChunkMs": 172,
-          "totalMs": 626
+          "firstChunkMs": 208,
+          "totalMs": 661
         }
       },
       {
@@ -414,7 +427,7 @@
         "ok": true,
         "detail": {
           "status": 200,
-          "durationMs": 38,
+          "durationMs": 47,
           "protocol": "—"
         }
       },
@@ -422,7 +435,7 @@
         "name": "app-send-multipart-file-upload",
         "ok": true,
         "detail": {
-          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryBa5MBBIa8KFEUarG"
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryciM16n0GU04u25rM"
         }
       },
       {
@@ -431,6 +444,19 @@
         "detail": {
           "redirect": 200,
           "missing": 404
+        }
+      },
+      {
+        "name": "app-send-redirect-hops-keep-their-cookies-and-show-the-chain",
+        "ok": true,
+        "detail": {
+          "body": "cookie:hop=1",
+          "redirects": [
+            {
+              "status": 302,
+              "url": "http://127.0.0.1:47123/hop2"
+            }
+          ]
         }
       },
       {
@@ -455,7 +481,7 @@
         "name": "app-send-unreachable-host-gives-a-clear-message (no CORS talk)",
         "ok": true,
         "detail": {
-          "message": "Could not get a response from 127.0.0.1:1. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.",
+          "message": "Could not get a response from 127.0.0.1:1. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid. | Details: error sending request for url (http://127.0.0.1:1/): client error (Connect): tcp connect error: Connection refused (os error 61)",
           "nativeClientSaid": "error sending request for url (http://127.0.0.1:1/)"
         }
       },

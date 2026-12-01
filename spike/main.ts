@@ -200,6 +200,11 @@ async function main() {
     return { ok: a.status === 200 && a.responseBody === 'final' && b.status === 404 && b.responseBody === 'nope', detail: { redirect: a.status, missing: b.status } }
   })
 
+  await check('app-send-redirect-hops-keep-their-cookies-and-show-the-chain', async () => {
+    const r = await executeRequest({ method: 'GET', url: `${HTTP}/hop1`, headers: [] }, [], undefined, { sendCookies: true })
+    return { ok: r.status === 200 && r.responseBody === 'cookie:hop=1' && r.redirects?.length === 1 && r.redirects[0].status === 302, detail: { body: r.responseBody, redirects: r.redirects } }
+  })
+
   await check('app-send-binary-response-is-summarised', async () => {
     const r = await executeRequest({ method: 'GET', url: `${HTTP}/binary`, headers: [] }, [])
     return { ok: r.size === 1000 && (r.responseBody ?? '').startsWith('[Binary response'), detail: { size: r.size, body: r.responseBody } }
@@ -220,7 +225,7 @@ async function main() {
     let raw = ''
     try { await httpFetch('http://127.0.0.1:1/') } catch (e) { raw = e instanceof Error ? e.message : String(e) }   // what the native client says on its own
     try { await executeRequest({ method: 'GET', url: 'http://127.0.0.1:1/', headers: [] }, []); return { ok: false, detail: 'unexpectedly connected' } }
-    catch (e) { const m = e instanceof Error ? e.message : String(e); return { ok: e instanceof SendError && /^Could not get a response from 127\.0\.0\.1:1/.test(m) && !/CORS/.test(m), detail: { message: m.replace(/\n+/g, ' | '), nativeClientSaid: raw } } }
+    catch (e) { const m = e instanceof Error ? e.message : String(e); return { ok: e instanceof SendError && /^Could not get a response from 127\.0\.0\.1:1/.test(m) && !/CORS/.test(m) && /Details: .*(refused|os error)/i.test(m), detail: { message: m.replace(/\n+/g, ' | '), nativeClientSaid: raw } } }
   })
 
   await check('app-stream-cancel-ends-the-reader-and-flags-the-signal (SSE disconnect)', async () => {

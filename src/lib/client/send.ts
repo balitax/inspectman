@@ -1,6 +1,6 @@
 import { isDesktop, isExtension } from '@/lib/env'
 import { cookieHeaderFor, storeResponseCookies } from '@/lib/cookie-jar'
-import { httpFetch, networkErrorDetail } from '@/lib/transport/http'
+import { diagnoseConnection, httpFetch, networkErrorDetail } from '@/lib/transport/http'
 import { statusTextFor } from '@/data/mock-requests'
 import { ruleMatches } from '@/lib/match'
 import { uid } from '@/lib/utils'
@@ -15,6 +15,8 @@ import { signAwsV4 } from '@/lib/auth/aws'
 export class SendError extends Error {}
 
 const MAX_BODY = 2_000_000
+const REDIRECT = new Set([301, 302, 303, 307, 308])
+const MAX_REDIRECTS = 10
 const TEXTUAL = /json|text|xml|javascript|html|csv|x-www-form-urlencoded|svg/i
 const prettyName = (n: string) => n.replace(/(^|-)([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase())
 const bytes = (s: string) => new TextEncoder().encode(s).length
@@ -83,7 +85,8 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   }
   // Desktop: the app's own cookie jar (the browser and the extension have theirs). An explicit Cookie header always wins.
   const jarOn = isDesktop() && !!opts.sendCookies
-  if (jarOn && !sendHeaders.some((h) => h.name.toLowerCase() === 'cookie')) {
+  const explicitCookie = sendHeaders.some((h) => h.name.toLowerCase() === 'cookie')
+  if (jarOn && !explicitCookie) {
     const cookie = cookieHeaderFor(u)
     if (cookie) sendHeaders = [...sendHeaders, { name: 'Cookie', value: cookie }]
   }
@@ -95,12 +98,47 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   const onAbort = () => ctl.abort()
   signal?.addEventListener('abort', onAbort, { once: true })
   const timer = req.timeoutMs && req.timeoutMs > 0 ? setTimeout(() => { timedOut = true; ctl.abort() }, req.timeoutMs) : undefined
+  const redirects: { status: number; url: string }[] = []
   const attempt = async (hdrs: Header[]): Promise<Response> => {
-    const headers = new Headers()
-    for (const h of hdrs) { try { headers.append(h.name, h.value) } catch { /* invalid header name/value: skip */ } }
+    const toHeaders = (list: Header[]) => {
+      const headers = new Headers()
+      for (const h of list) { try { headers.append(h.name, h.value) } catch { /* invalid header name/value: skip */ } }
+      return headers
+    }
     const cleanup = await applyRestrictedHeaders(u.href, hdrs)
     try {
-      return await httpFetch(u.href, { method: req.method, headers, body: reqBody, signal: ctl.signal, cache: 'no-store', credentials: opts.sendCookies ? 'include' : 'omit' })
+      if (!isDesktop()) return await httpFetch(u.href, { method: req.method, headers: toHeaders(hdrs), body: reqBody, signal: ctl.signal, cache: 'no-store', credentials: opts.sendCookies ? 'include' : 'omit' })
+      // Desktop: redirects are followed here, one hop at a time, so cookies set on each hop are kept and the chain can be shown.
+      redirects.length = 0
+      let cur = u, method = req.method, body = reqBody, list = hdrs
+      for (;;) {
+        const res = await httpFetch(cur.href, { method, headers: toHeaders(list), body, signal: ctl.signal, maxRedirections: 0 } as RequestInit)
+        const location = res.headers.get('location')
+        if (!REDIRECT.has(res.status) || !location) return res
+        if (redirects.length >= MAX_REDIRECTS) throw new SendError(`Stopped after ${MAX_REDIRECTS} redirects. The server keeps redirecting (a loop?). Last location: ${location}`)
+        let next: URL
+        try { next = new URL(location, cur) } catch { return res }
+        if (next.protocol !== 'http:' && next.protocol !== 'https:') return res
+        await res.arrayBuffer()   // drain, so the connection can be reused
+        if (jarOn) {
+          const h = res.headers as Headers & { getSetCookie?: () => string[] }
+          const setCookies = typeof h.getSetCookie === 'function' ? h.getSetCookie() : []
+          if (setCookies.length) storeResponseCookies(cur, setCookies)
+        }
+        redirects.push({ status: res.status, url: next.href })
+        const sameOrigin = next.origin === cur.origin
+        const toGet = res.status === 303 ? method !== 'HEAD' : (res.status === 301 || res.status === 302) && method === 'POST'
+        if (toGet) { method = 'GET'; body = undefined }
+        list = list.filter((h) => {
+          const n = h.name.toLowerCase()
+          if (toGet && (n === 'content-type' || n === 'content-length')) return false
+          if (!sameOrigin && (n === 'authorization' || n === 'cookie')) return false   // never carry credentials to another origin
+          if (n === 'cookie' && !explicitCookie) return false                              // ours: recomputed for the new URL below
+          return true
+        })
+        if (jarOn && !explicitCookie) { const c = cookieHeaderFor(next); if (c) list = [...list, { name: 'Cookie', value: c }] }
+        cur = next
+      }
     } finally { await cleanup() }
   }
 
@@ -130,7 +168,7 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     if (ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError')   // cancelled while the body was being read
     if (isDesktop()) {
-      const why = networkErrorDetail(e)
+      const why = (await diagnoseConnection(u.href)) || networkErrorDetail(e)
       throw new SendError(`Could not get a response from ${u.host}. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.${why ? `\n\nDetails: ${why}` : ''}`)
     }
     throw new SendError(isExtension
@@ -154,6 +192,6 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   const responseHeaders: Header[] = [...res.headers.entries()].map(([name, value]) => ({ name: prettyName(name), value }))
   return {
     ...common, url: u.href, status: res.status, statusText: res.statusText || statusTextFor(res.status), protocol, remoteAddress: u.host,
-    duration, size: buf.byteLength, timing, responseHeaders, responseBody: body, contentType,
+    duration, size: buf.byteLength, timing, responseHeaders, responseBody: body, contentType, ...(redirects.length ? { redirects: [...redirects] } : {}),
   }
 }

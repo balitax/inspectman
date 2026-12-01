@@ -125,6 +125,34 @@ fn oauth_loopback_cancel(state: State<'_, OAuthState>) {
     if let Some(flag) = state.cancel.lock().unwrap().take() { flag.store(true, Ordering::SeqCst); }
 }
 
+/// The message of an error and of everything beneath it ("error sending request: client error (Connect): dns error: …").
+fn error_chain(e: &dyn std::error::Error) -> String {
+    let mut parts: Vec<String> = vec![e.to_string()];
+    let mut cur = e.source();
+    while let Some(c) = cur {
+        let m = c.to_string();
+        if parts.last() != Some(&m) { parts.push(m); }
+        cur = c.source();
+    }
+    parts.join(": ")
+}
+
+/// The HTTP plugin reports every connection failure as "error sending request for url" and drops the cause.
+/// After a failed request the app asks this command what is actually wrong (DNS, refused, TLS, timeout).
+/// It sends one HEAD request without redirects; `None` means the server answered, so the earlier failure was something else.
+#[tauri::command]
+async fn diagnose_connection(url: String) -> Option<String> {
+    use tauri_plugin_http::reqwest;
+    let parsed = reqwest::Url::parse(&url).ok()?;
+    if !matches!(parsed.scheme(), "http" | "https") { return None; }
+    let client = reqwest::Client::builder().timeout(Duration::from_secs(8)).redirect(reqwest::redirect::Policy::none()).build().ok()?;
+    match client.head(parsed).send().await {
+        Ok(_) => None,
+        Err(e) if e.is_timeout() => Some("The connection timed out.".to_string()),
+        Err(e) => Some(error_chain(&e)),
+    }
+}
+
 /// A suggested file name without path separators or control characters.
 fn safe_file_name(name: &str) -> String {
     let cleaned: String = name
@@ -137,7 +165,7 @@ fn safe_file_name(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{safe_file_name, wait_for_callback};
+    use super::{diagnose_connection, error_chain, safe_file_name, wait_for_callback};
     use std::io::{Read, Write};
     use std::net::TcpStream;
     use std::sync::atomic::AtomicBool;
@@ -181,6 +209,17 @@ mod tests {
     }
 
     #[test]
+    fn explains_why_a_connection_failed() {
+        // nothing listens on port 1: the cause must be in the message, not just "error sending request"
+        let why = tauri::async_runtime::block_on(diagnose_connection("http://127.0.0.1:1/".into())).expect("a failure is reported");
+        assert!(why.to_lowercase().contains("refused") || why.contains("os error"), "got: {why}");
+        assert!(tauri::async_runtime::block_on(diagnose_connection("ftp://example.com/".into())).is_none());
+        assert!(tauri::async_runtime::block_on(diagnose_connection("not a url".into())).is_none());
+        let io = std::io::Error::new(std::io::ErrorKind::Other, "boom");
+        assert_eq!(error_chain(&io), "boom");
+    }
+
+    #[test]
     fn file_names_cannot_escape_or_be_empty() {
         assert_eq!(safe_file_name("../../etc/passwd"), "_.._etc_passwd");
         assert_eq!(safe_file_name("a:b*c?.json"), "a_b_c_.json");
@@ -198,7 +237,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(OAuthState::default())
-        .invoke_handler(tauri::generate_handler![report, trace, save_text_file, oauth_loopback, oauth_loopback_cancel])
+        .invoke_handler(tauri::generate_handler![report, trace, save_text_file, oauth_loopback, oauth_loopback_cancel, diagnose_connection])
         .run(tauri::generate_context!())
         .expect("error while running Inspectman");
 }

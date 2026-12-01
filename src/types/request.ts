@@ -47,6 +47,8 @@ export interface HttpRequest {
   replayOf?: string
   /** Set when the response was served by a (simulated) mock rule */
   mockedBy?: string
+  /** Desktop app: the redirects followed to reach this response (status of each hop and where it pointed) */
+  redirects?: { status: number; url: string }[]
 }
 
 export type SortKey = 'method' | 'status' | 'path' | 'resourceType' | 'duration' | 'size' | 'startedAt'
