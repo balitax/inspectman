@@ -15,6 +15,7 @@ export async function startServers() {
         case '/plain': res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('plain')
         case '/echo': res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ method: req.method, headers: req.headers, body }))
         case '/redirect': res.writeHead(302, { location: '/final' }); return res.end()
+        case '/binary': { const b = Buffer.alloc(1000, 7); res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': b.length }); return res.end(b) }
         case '/final': res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('final')
         case '/slow': return void setTimeout(() => { res.writeHead(200); res.end('late') }, 5000)
         case '/setcookie': res.writeHead(200, { 'set-cookie': ['a=1; Path=/', 'b=2; Path=/; HttpOnly'], 'content-type': 'text/plain' }); return res.end('ok')

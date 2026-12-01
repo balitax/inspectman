@@ -1,0 +1,1 @@
+const e=()=>{throw Error(`Node "module" is not available in the browser`)};export{e as createRequire};

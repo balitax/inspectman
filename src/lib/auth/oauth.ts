@@ -1,4 +1,5 @@
-import { isExtension } from '@/lib/env'
+import { isDesktop, isExtension } from '@/lib/env'
+import { httpFetch } from '@/lib/transport/http'
 import type { OAuthConfig } from '@/types/workspace'
 
 /** OAuth 2.0 token acquisition (client credentials, password, refresh, authorization code + PKCE). */
@@ -29,8 +30,8 @@ async function requestToken(c: OAuthConfig, form: Record<string, string>, resolv
   else { if (id) body.set('client_id', id); if (secret) body.set('client_secret', secret) }
 
   let res: Response
-  try { res = await fetch(url, { method: 'POST', headers, body, credentials: 'omit' }) }
-  catch { throw new OAuthError(`Could not reach the token endpoint (${new URL(url, location.href).host}). Check the URL${isExtension ? '' : ' — in the web app the server must allow CORS'}.`) }
+  try { res = await httpFetch(url, { method: 'POST', headers, body, credentials: 'omit' }) }
+  catch { throw new OAuthError(`Could not reach the token endpoint (${new URL(url, location.href).host}). Check the URL${isExtension || isDesktop() ? '' : ' — in the web app the server must allow CORS'}.`) }
   const text = await res.text()
   let j: Record<string, unknown> = {}
   try { j = JSON.parse(text) } catch { /* some servers answer form-encoded */ if (text.includes('=')) j = Object.fromEntries(new URLSearchParams(text)) }

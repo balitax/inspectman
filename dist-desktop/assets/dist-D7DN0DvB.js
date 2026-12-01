@@ -1,0 +1,1 @@
+var e={type:`sync`,importFFI:()=>import(`./ffi-4V2b7xu3.js`).then(e=>e.QuickJSFFI),importModuleLoader:()=>import(`./emscripten-module.browser-XIKQQPVU-CGx81-HV.js`).then(e=>e.default)};export{e as default};

@@ -1,3 +1,4 @@
+import { httpFetch } from '@/lib/transport/http'
 import { GitProviderError } from './types'
 
 export interface HttpOpts { label: string; tokenHelp: string }
@@ -14,7 +15,7 @@ async function message(res: Response): Promise<string> {
 export async function http<T = unknown>(o: HttpOpts, url: string, init: RequestInit & { as?: 'json' | 'text' | 'none' } = {}): Promise<T> {
   const { as = 'json', ...rest } = init
   let res: Response
-  try { res = await fetch(url, { cache: 'no-store', ...rest }) }
+  try { res = await httpFetch(url, { cache: 'no-store', ...rest }) }
   catch { throw new GitProviderError(`Could not reach ${new URL(url).host}. Check the address and your connection${/^https?:\/\/(localhost|127\.)/.test(url) ? '' : ' — for self-hosted servers the browser also needs CORS allowed and a trusted certificate (the Chrome extension avoids the CORS part)'}.`) }
   if (res.ok) return (as === 'none' || res.status === 204 ? null : as === 'text' ? await res.text() : await res.json()) as T
   const msg = await message(res)

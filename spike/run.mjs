@@ -21,7 +21,10 @@ const sh = (cmd, args, opts = {}) => {
 }
 
 sh('npx', ['vite', 'build', '-c', 'vite.spike.config.ts'])
-sh('npx', ['tauri', 'build', ...(release ? [] : ['--debug']), '--no-bundle'])
+// The app's own tauri.conf.json points at dist-desktop; the spike uses its own page and a CSP that lets the contrast test run.
+const overridePath = path.join(root, 'spike', '.tauri.spike.conf.json')   // a file, not inline JSON: quoting differs between shells
+fs.writeFileSync(overridePath, JSON.stringify({ build: { frontendDist: '../dist-spike', beforeBuildCommand: '' }, app: { security: { csp: "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:*" } } }))
+sh('npx', ['tauri', 'build', ...(release ? [] : ['--debug']), '--no-bundle', '-c', overridePath])
 const bin = path.join(root, 'src-tauri', 'target', release ? 'release' : 'debug', exe)
 if (!fs.existsSync(bin)) { console.error(`binary not found: ${bin}`); process.exit(1) }
 console.log(`\nbinary: ${bin}  ${(fs.statSync(bin).size / 1048576).toFixed(1)} MB`)

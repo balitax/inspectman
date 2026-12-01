@@ -1,3 +1,4 @@
+import { httpFetch } from '@/lib/transport/http'
 import type { ProviderConfig, ProviderId } from '@/types/ai'
 
 export interface ProviderMeta {
@@ -51,7 +52,7 @@ export async function listModels(id: ProviderId, cfg: ProviderConfig, signal?: A
     : id === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200'
     : `${baseFor(id, cfg)}/models`
   let res: Response
-  try { res = await fetch(url, { headers, signal }) } catch (e) {
+  try { res = await httpFetch(url, { headers, signal }) } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new AiError('Network error — check your connection or the base URL.')
   }
@@ -68,7 +69,7 @@ export async function listModels(id: ProviderId, cfg: ProviderConfig, signal?: A
 async function post(url: string, headers: Record<string, string>, body: unknown, signal?: AbortSignal) {
   let res: Response
   try {
-    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal })
+    res = await httpFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal })
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new AiError('Network error — check your connection, the base URL, or that the server allows browser (CORS) requests.')

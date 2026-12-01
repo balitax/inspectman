@@ -1,3 +1,4 @@
+import { httpFetch } from '@/lib/transport/http'
 import { create } from 'zustand'
 import { SseParser } from '@/lib/realtime/sse'
 import { buildResolved } from '@/lib/client/build'
@@ -119,7 +120,7 @@ export const useRealtimeStore = create<RtState>((set, get) => {
         const resolved = buildResolved({ ...d, method: 'GET', bodyType: 'none', body: '' }, ctx.vars, ctx.auth)
         const headers = new Headers({ Accept: 'text/event-stream', 'Cache-Control': 'no-cache' })
         for (const h of resolved.headers) { try { headers.set(h.name, h.value) } catch { /* skip invalid */ } }
-        const res = await fetch(u.href, { headers, signal: ac.signal, cache: 'no-store', credentials: useSettingsStore.getState().sendCookies ? 'include' : 'omit' })
+        const res = await httpFetch(u.href, { headers, signal: ac.signal, cache: 'no-store', credentials: useSettingsStore.getState().sendCookies ? 'include' : 'omit' })
         if (!res.ok || !res.body) return fail(tabId, `Server answered ${res.status} ${res.statusText}`.trim())
         const type = res.headers.get('content-type') ?? ''
         patch(tabId, () => ({ status: 'open', connectedAt: Date.now() }))
@@ -138,7 +139,7 @@ export const useRealtimeStore = create<RtState>((set, get) => {
         push(tabId, { dir: 'sys', data: 'Stream ended by the server' })
         patch(tabId, () => ({ status: 'closed' }))
       } catch (e) {
-        if (e instanceof DOMException && e.name === 'AbortError') { push(tabId, { dir: 'sys', data: 'Disconnected' }); patch(tabId, () => ({ status: 'closed' })) }
+        if ((e instanceof DOMException && e.name === 'AbortError') || ac.signal.aborted) { push(tabId, { dir: 'sys', data: 'Disconnected' }); patch(tabId, () => ({ status: 'closed' })) }
         else fail(tabId, `Connection failed: ${e instanceof Error ? e.message : 'network error'}${/failed to fetch/i.test(String(e)) ? ' (the server may be unreachable, or the browser blocked it — CORS)' : ''}`)
       } finally { aborts.delete(tabId) }
     },

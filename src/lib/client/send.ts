@@ -1,4 +1,5 @@
-import { isExtension } from '@/lib/env'
+import { isDesktop, isExtension } from '@/lib/env'
+import { httpFetch, networkErrorDetail } from '@/lib/transport/http'
 import { statusTextFor } from '@/data/mock-requests'
 import { ruleMatches } from '@/lib/match'
 import { uid } from '@/lib/utils'
@@ -92,7 +93,7 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
     for (const h of hdrs) { try { headers.append(h.name, h.value) } catch { /* invalid header name/value: skip */ } }
     const cleanup = await applyRestrictedHeaders(u.href, hdrs)
     try {
-      return await fetch(u.href, { method: req.method, headers, body: reqBody, signal: ctl.signal, cache: 'no-store', credentials: opts.sendCookies ? 'include' : 'omit' })
+      return await httpFetch(u.href, { method: req.method, headers, body: reqBody, signal: ctl.signal, cache: 'no-store', credentials: opts.sendCookies ? 'include' : 'omit' })
     } finally { await cleanup() }
   }
 
@@ -115,6 +116,11 @@ export async function executeRequest(req: Resolved, rules: MockRule[], signal?: 
   } catch (e) {
     if (timedOut) throw new SendError(`Request timed out after ${req.timeoutMs} ms.`)
     if (e instanceof DOMException && e.name === 'AbortError') throw e
+    if (ctl.signal.aborted) throw new DOMException('Aborted', 'AbortError')   // cancelled while the body was being read
+    if (isDesktop()) {
+      const why = networkErrorDetail(e)
+      throw new SendError(`Could not get a response from ${u.host}. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.${why ? `\n\nDetails: ${why}` : ''}`)
+    }
     throw new SendError(isExtension
       ? `Could not get a response from ${u.host}. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.`
       : `Could not get a response from ${u.host}. The server may be unreachable, or the browser blocked the request (CORS / mixed content).`)

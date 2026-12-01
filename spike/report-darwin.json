@@ -1,7 +1,7 @@
 {
   "first": {
-    "when": "2026-12-01T03:16:41.965Z",
-    "passed": 16,
+    "when": "2026-12-01T05:45:19.166Z",
+    "passed": 25,
     "failed": 0,
     "checks": [
       {
@@ -32,10 +32,10 @@
         "name": "storage-persists-between-launches",
         "ok": true,
         "detail": {
-          "previousLocalStorage": "ls-1796094546883-2kzhxg",
-          "previousIndexedDB": "idb-1796094546889-wyg7vz",
-          "wroteLocalStorage": "ls-1796094995425-2nduzq",
-          "wroteIndexedDB": "idb-1796094995438-kby8yw"
+          "previousLocalStorage": "ls-1796103855644-ecfb81",
+          "previousIndexedDB": "idb-1796103855657-71eobe",
+          "wroteLocalStorage": "ls-1796103910101-zeu0rj",
+          "wroteIndexedDB": "idb-1796103910114-3vigh5"
         }
       },
       {
@@ -51,7 +51,7 @@
         "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
         "ok": true,
         "detail": {
-          "ms": 3002,
+          "ms": 3003,
           "ticks": 57,
           "error": "Script timed out after 3s",
           "backend": "wasm",
@@ -100,7 +100,7 @@
         "name": "http-request-can-be-aborted",
         "ok": true,
         "detail": {
-          "abortedAfterMs": 308,
+          "abortedAfterMs": 303,
           "error": "Request cancelled"
         }
       },
@@ -110,8 +110,8 @@
         "detail": {
           "events": 4,
           "chunks": 4,
-          "firstChunkMs": 175,
-          "totalMs": 628
+          "firstChunkMs": 168,
+          "totalMs": 619
         }
       },
       {
@@ -126,14 +126,77 @@
         }
       },
       {
-        "name": "websocket-handshake-headers-and-echo",
+        "name": "app-detects-desktop",
         "ok": true,
         "detail": {
-          "first": {
-            "handshakeAuthorization": "Bearer spike-token",
-            "userAgent": null
-          },
-          "second": "echo:ping"
+          "isDesktop": true
+        }
+      },
+      {
+        "name": "app-send-post-with-forbidden-headers",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "durationMs": 30,
+          "protocol": "—"
+        }
+      },
+      {
+        "name": "app-send-multipart-file-upload",
+        "ok": true,
+        "detail": {
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundary72lCBSIJ4ft7PrdB"
+        }
+      },
+      {
+        "name": "app-send-follows-redirects-and-reports-non-2xx",
+        "ok": true,
+        "detail": {
+          "redirect": 200,
+          "missing": 404
+        }
+      },
+      {
+        "name": "app-send-binary-response-is-summarised",
+        "ok": true,
+        "detail": {
+          "size": 1000,
+          "body": "[Binary response: application/octet-stream, 1,000 bytes — preview not available]"
+        }
+      },
+      {
+        "name": "app-send-timeout-message",
+        "ok": true,
+        "detail": "Request timed out after 400 ms."
+      },
+      {
+        "name": "app-send-cancel-is-an-AbortError",
+        "ok": true,
+        "detail": "AbortError: Aborted"
+      },
+      {
+        "name": "app-send-unreachable-host-gives-a-clear-message (no CORS talk)",
+        "ok": true,
+        "detail": {
+          "message": "Could not get a response from 127.0.0.1:1. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.",
+          "nativeClientSaid": "error sending request for url (http://127.0.0.1:1/)"
+        }
+      },
+      {
+        "name": "app-stream-cancel-ends-the-reader-and-flags-the-signal (SSE disconnect)",
+        "ok": true,
+        "detail": {
+          "aborted": true,
+          "afterAbort": "rejected: Request cancelled"
+        }
+      },
+      {
+        "name": "websocket-via-plugin-as-is (informational: first server message can be lost)",
+        "ok": true,
+        "detail": {
+          "greetingReceived": true,
+          "echoReceived": true,
+          "headerSeenByServer": "Bearer spike-token"
         }
       },
       {
@@ -169,8 +232,8 @@
     ]
   },
   "second": {
-    "when": "2026-12-01T03:16:50.476Z",
-    "passed": 16,
+    "when": "2026-12-01T05:45:31.035Z",
+    "passed": 25,
     "failed": 0,
     "checks": [
       {
@@ -201,10 +264,10 @@
         "name": "storage-persists-between-launches",
         "ok": true,
         "detail": {
-          "previousLocalStorage": "ls-1796094995425-2nduzq",
-          "previousIndexedDB": "idb-1796094995438-kby8yw",
-          "wroteLocalStorage": "ls-1796095003941-brw2na",
-          "wroteIndexedDB": "idb-1796095003963-i8kefm"
+          "previousLocalStorage": "ls-1796103910101-zeu0rj",
+          "previousIndexedDB": "idb-1796103910114-3vigh5",
+          "wroteLocalStorage": "ls-1796103921834-pibvat",
+          "wroteIndexedDB": "idb-1796103921847-f2pavz"
         }
       },
       {
@@ -220,7 +283,7 @@
         "name": "script-infinite-loop-stopped-and-ui-stays-responsive",
         "ok": true,
         "detail": {
-          "ms": 3002,
+          "ms": 3005,
           "ticks": 57,
           "error": "Script timed out after 3s",
           "backend": "wasm",
@@ -269,7 +332,7 @@
         "name": "http-request-can-be-aborted",
         "ok": true,
         "detail": {
-          "abortedAfterMs": 307,
+          "abortedAfterMs": 305,
           "error": "Request cancelled"
         }
       },
@@ -279,8 +342,8 @@
         "detail": {
           "events": 4,
           "chunks": 4,
-          "firstChunkMs": 169,
-          "totalMs": 621
+          "firstChunkMs": 167,
+          "totalMs": 619
         }
       },
       {
@@ -295,14 +358,77 @@
         }
       },
       {
-        "name": "websocket-handshake-headers-and-echo",
+        "name": "app-detects-desktop",
         "ok": true,
         "detail": {
-          "first": {
-            "handshakeAuthorization": "Bearer spike-token",
-            "userAgent": null
-          },
-          "second": "echo:ping"
+          "isDesktop": true
+        }
+      },
+      {
+        "name": "app-send-post-with-forbidden-headers",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "durationMs": 20,
+          "protocol": "—"
+        }
+      },
+      {
+        "name": "app-send-multipart-file-upload",
+        "ok": true,
+        "detail": {
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryzIrUD33eahZvVOXi"
+        }
+      },
+      {
+        "name": "app-send-follows-redirects-and-reports-non-2xx",
+        "ok": true,
+        "detail": {
+          "redirect": 200,
+          "missing": 404
+        }
+      },
+      {
+        "name": "app-send-binary-response-is-summarised",
+        "ok": true,
+        "detail": {
+          "size": 1000,
+          "body": "[Binary response: application/octet-stream, 1,000 bytes — preview not available]"
+        }
+      },
+      {
+        "name": "app-send-timeout-message",
+        "ok": true,
+        "detail": "Request timed out after 400 ms."
+      },
+      {
+        "name": "app-send-cancel-is-an-AbortError",
+        "ok": true,
+        "detail": "AbortError: Aborted"
+      },
+      {
+        "name": "app-send-unreachable-host-gives-a-clear-message (no CORS talk)",
+        "ok": true,
+        "detail": {
+          "message": "Could not get a response from 127.0.0.1:1. The server may be unreachable, the URL or port may be wrong, or its certificate may be invalid.",
+          "nativeClientSaid": "error sending request for url (http://127.0.0.1:1/)"
+        }
+      },
+      {
+        "name": "app-stream-cancel-ends-the-reader-and-flags-the-signal (SSE disconnect)",
+        "ok": true,
+        "detail": {
+          "aborted": true,
+          "afterAbort": "rejected: Request cancelled"
+        }
+      },
+      {
+        "name": "websocket-via-plugin-as-is (informational: first server message can be lost)",
+        "ok": true,
+        "detail": {
+          "greetingReceived": true,
+          "echoReceived": true,
+          "headerSeenByServer": "Bearer spike-token"
         }
       },
       {

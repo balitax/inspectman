@@ -2,6 +2,10 @@ import { Channel, invoke } from '@tauri-apps/api/core'
 import { fetch as pluginFetch } from '@tauri-apps/plugin-http'
 import WebSocket, { type Message } from '@tauri-apps/plugin-websocket'
 import { runScripts, type ScriptContext } from '@/lib/script/engine'
+import { executeRequest, SendError } from '@/lib/client/send'
+import { registerFile } from '@/lib/client/files'
+import { httpFetch } from '@/lib/transport/http'
+import { isDesktop } from '@/lib/env'
 
 /**
  * Phase-0 checks, run inside the real Tauri webview (WKWebView on macOS, WebView2 on Windows).
@@ -165,6 +169,62 @@ async function main() {
     const list = typeof h.getSetCookie === 'function' ? h.getSetCookie() : []
     const joined = h.get('set-cookie')
     return { ok: (list.length === 2) || (joined?.includes('a=1') === true && joined.includes('b=2')), detail: { getSetCookie: list, get: joined } }
+  })
+
+  // ---- The app's own send pipeline (src/lib/client/send.ts) running on the desktop transport ---------------------------
+  await check('app-detects-desktop', async () => ({ ok: isDesktop(), detail: { isDesktop: isDesktop() } }))
+
+  await check('app-send-post-with-forbidden-headers', async () => {
+    const r = await executeRequest({ method: 'POST', url: `${HTTP}/echo`, headers: [{ name: 'Cookie', value: 'sid=1' }, { name: 'Origin', value: 'http://o.test' }, { name: 'Content-Type', value: 'application/json' }, { name: 'X-A', value: 'b' }], body: '{"a":1}' }, [])
+    const echo = JSON.parse(r.responseBody ?? '{}') as { headers: Record<string, string>; body: string }
+    return { ok: r.status === 200 && echo.headers.cookie === 'sid=1' && echo.headers.origin === 'http://o.test' && echo.headers['x-a'] === 'b' && echo.body === '{"a":1}', detail: { status: r.status, durationMs: r.duration, protocol: r.protocol } }
+  })
+
+  await check('app-send-multipart-file-upload', async () => {
+    const fileId = registerFile(new File(['hello-file'], 'a.txt', { type: 'text/plain' }))
+    const r = await executeRequest({ method: 'POST', url: `${HTTP}/echo`, headers: [], multipart: [{ key: 'note', kind: 'text', value: 'hi' }, { key: 'file', kind: 'file', value: '', fileName: 'a.txt', fileId }] }, [])
+    const echo = JSON.parse(r.responseBody ?? '{}') as { headers: Record<string, string>; body: string }
+    return { ok: /^multipart\/form-data; boundary=/.test(echo.headers['content-type'] ?? '') && echo.body.includes('name="note"') && echo.body.includes('hi') && echo.body.includes('filename="a.txt"') && echo.body.includes('hello-file'), detail: { contentType: echo.headers['content-type'] } }
+  })
+
+  await check('app-send-follows-redirects-and-reports-non-2xx', async () => {
+    const a = await executeRequest({ method: 'GET', url: `${HTTP}/redirect`, headers: [] }, [])
+    const b = await executeRequest({ method: 'GET', url: `${HTTP}/nope`, headers: [] }, [])
+    return { ok: a.status === 200 && a.responseBody === 'final' && b.status === 404 && b.responseBody === 'nope', detail: { redirect: a.status, missing: b.status } }
+  })
+
+  await check('app-send-binary-response-is-summarised', async () => {
+    const r = await executeRequest({ method: 'GET', url: `${HTTP}/binary`, headers: [] }, [])
+    return { ok: r.size === 1000 && (r.responseBody ?? '').startsWith('[Binary response'), detail: { size: r.size, body: r.responseBody } }
+  })
+
+  await check('app-send-timeout-message', async () => {
+    try { await executeRequest({ method: 'GET', url: `${HTTP}/slow`, headers: [], timeoutMs: 400 }, []); return { ok: false, detail: 'did not time out' } }
+    catch (e) { return { ok: e instanceof SendError && /timed out after 400 ms/.test(e.message), detail: e instanceof Error ? e.message : String(e) } }
+  })
+
+  await check('app-send-cancel-is-an-AbortError', async () => {
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 300)
+    try { await executeRequest({ method: 'GET', url: `${HTTP}/slow`, headers: [] }, [], ac.signal); return { ok: false, detail: 'was not cancelled' } }
+    catch (e) { return { ok: e instanceof DOMException && e.name === 'AbortError', detail: e instanceof Error ? `${e.name}: ${e.message}` : String(e) } }
+  })
+
+  await check('app-send-unreachable-host-gives-a-clear-message (no CORS talk)', async () => {
+    let raw = ''
+    try { await httpFetch('http://127.0.0.1:1/') } catch (e) { raw = e instanceof Error ? e.message : String(e) }   // what the native client says on its own
+    try { await executeRequest({ method: 'GET', url: 'http://127.0.0.1:1/', headers: [] }, []); return { ok: false, detail: 'unexpectedly connected' } }
+    catch (e) { const m = e instanceof Error ? e.message : String(e); return { ok: e instanceof SendError && /^Could not get a response from 127\.0\.0\.1:1/.test(m) && !/CORS/.test(m), detail: { message: m.replace(/\n+/g, ' | '), nativeClientSaid: raw } } }
+  })
+
+  await check('app-stream-cancel-ends-the-reader-and-flags-the-signal (SSE disconnect)', async () => {
+    const ac = new AbortController()
+    const res = await httpFetch(`${HTTP}/sse`, { signal: ac.signal })
+    const reader = res.body!.getReader()
+    await reader.read()
+    ac.abort()
+    let ended: string
+    try { const { done } = await timeout(reader.read(), 3000, 'read after abort'); ended = done ? 'done' : 'got more data' } catch (e) { ended = `rejected: ${e instanceof Error ? e.message : e}` }
+    return { ok: ac.signal.aborted && (ended === 'done' || ended.startsWith('rejected')), detail: { aborted: ac.signal.aborted, afterAbort: ended } }
   })
 
   // ---- WebSocket ----------------------------------------------------------------------------------------------------
