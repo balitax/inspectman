@@ -10,7 +10,7 @@
   A fast, private API client and HTTP inspector for the browser: a Postman-style workspace,
   a DevTools network-capture panel, mocks, sandboxed scripting, <strong>team collaboration through Git</strong>,
   <strong>Swagger/OpenAPI docs</strong> and a bring-your-own-key AI assistant.<br />
-  Runs as a <strong>Chrome extension</strong> or a <strong>web app</strong>. No account. No backend. Your data stays on your machine.
+  Runs as a <strong>Chrome extension</strong>, a <strong>desktop app</strong> (macOS and Windows) or a <strong>web app</strong>. No account. No backend. Your data stays on your machine.
 </p>
 
 <p align="center">
@@ -98,6 +98,10 @@
 - **AI assistant** with eight providers: explain, diagnose, generate mocks and TypeScript types, review security, analyse traffic.
 - **Command palette** (`Ctrl/⌘ K`) to jump anywhere.
 
+**Appearance and updates**
+- **Five themes**: Light, Dark, Midnight, Nord and Solarized, plus **Follow system appearance** to track your OS's light/dark mode. Charts, toolbars, the command palette and the DevTools panel all follow the selected palette.
+- **Update notifications** (desktop app and extension): GitHub Releases is checked once a day and a newer version is announced exactly once, with a button that opens the release page. Settings → About has a manual **Check now** and a **Notify me about new versions** switch; the web build never checks.
+
 ## Screenshots
 
 <table>
@@ -168,6 +172,7 @@ npm install
 | Capture a page's traffic | No (history is what you send, plus HAR import) | Yes, in the DevTools panel |
 | WebSocket handshake headers and auth | No (browser limitation; use a URL token or subprotocol) | Yes |
 | Cookie manager | No | Yes |
+| Update notifications | No | Yes (also in the desktop app) |
 | Scripts | Yes | Yes |
 | Git sync | Self-hosted servers must allow CORS | No CORS limit |
 
@@ -183,11 +188,13 @@ The two entry points have **different interfaces on purpose**.
 | Main view | Workspace with tabs, collections, environments | Live request log with record, clear, reload and preserve-log |
 | Next step | Save, run, script, mock | **Open in app** sends a captured request to the Workspace to edit and re-send |
 
-Statistics, Mocks, Assistant and Settings are available in both. The panel follows DevTools' own light or dark theme when Theme is set to System.
+Statistics, Mocks, Assistant and Settings are available in both. The panel follows the selected theme; with **Follow system appearance** on it tracks DevTools' own light or dark mode.
 
 ## Team collaboration with Git
 
 Share a collection with your team through a Git repository you already have, with no Inspectman server involved. Open the collection menu and choose **Sync with Git...**; pick a provider, enter the repository, branch, an optional folder and an access token, then press **Sync**.
+
+**Start from a repository.** The sidebar menu has **Import from Git…**: paste an HTTPS or SSH URL (`https://github.com/acme/api-collections.git` or `git@gitlab.com:group/api-collections.git`), preview the collections it contains and import one or more. Public repositories are read anonymously through the provider's API (GitHub, GitLab, Gitea/Forgejo, Bitbucket); other hosts and real SSH transport use the desktop app's system `git` clone. Imported collections stay linked to the same remote folder, so **Sync with Git** keeps working right away — requests you add later appear as changes to push. Environment files are only synced after you turn on *Include environments* in the Sync dialog, so importing never pushes this machine's environments.
 
 <p align="center">
   <img src="docs/screenshots/git-sync.png" alt="Sync dialog: one change to push, one to pull and one conflict" width="560" />
@@ -288,7 +295,7 @@ What the desktop app adds over the web app, because requests are sent by a nativ
 - **Native "Save as…" dialogs** for every export, and links that open in your default browser.
 - The collections, Git sync, docs generation, scripting sandbox and everything else work as in the web app.
 
-**Status: preview.** The installers are **not signed or notarized yet**, so macOS Gatekeeper and Windows SmartScreen will warn. macOS: right-click the app → *Open*, or run `xattr -dr com.apple.quarantine /Applications/Inspectman.app`. Windows: *More info* → *Run anyway*. Signing and automatic updates are planned. Known gaps: cookies set during redirects are not stored (only the final response's are), the DevTools capture panel is extension-only, and the Windows build has been tested in CI but not yet by hand.
+**Status: preview.** The installers are **not signed or notarized yet**, so macOS Gatekeeper and Windows SmartScreen will warn. macOS: right-click the app → *Open*, or run `xattr -dr com.apple.quarantine /Applications/Inspectman.app`. Windows: *More info* → *Run anyway*. Signing is planned; until then the app tells you when a newer release is available (see **Update notifications** above) so you can download it from GitHub. Known gaps: cookies set during redirects are not stored (only the final response's are), the DevTools capture panel is extension-only, and the Windows build has been tested in CI but not yet by hand.
 
 Build it yourself (needs [Rust](https://rustup.rs)):
 
@@ -337,7 +344,7 @@ Scripts in **imported** collections start **disabled**: read them, then enable *
 | OpenAPI 3 / Swagger 2 (JSON or YAML) | Yes | Yes (OpenAPI 3.0, JSON or YAML) |
 | HAR 1.2 | Yes (History) | Yes (History) |
 | Collection documentation | | Markdown, HTML, Swagger page |
-| Git repository | Sync (pull) | Sync (push) |
+| Git repository | Import by URL (*Import from Git…*), or sync (pull) | Sync (push) |
 | Run results | | JSON |
 | Whole workspace backup | JSON (merge or replace) | JSON |
 
@@ -360,7 +367,7 @@ Use it to explain a request, diagnose a failure, generate a mock rule or TypeScr
 
 ## Privacy & security
 
-- **Local-first.** Collections, environments, mocks, settings and history are stored in your browser. The only network calls Inspectman makes on its own are the ones you ask for: your requests, your AI provider, and (if you use Git sync) your Git host. History keeps the 200 most recent requests with bodies truncated at 100 KB; DevTools captures are never persisted.
+- **Local-first.** Collections, environments, mocks, settings and history are stored in your browser. The only network calls Inspectman makes on its own are the ones you ask for: your requests, your AI provider, and (if you use Git sync) your Git host — plus, in the desktop app and extension, one read-only request to the GitHub Releases API per day to find a newer version (no account, no identifiers; you can turn it off in Settings → About). History keeps the 200 most recent requests with bodies truncated at 100 KB; DevTools captures are never persisted.
 - **API keys** are stored in `localStorage` unencrypted unless you turn off *Remember API keys* (then they live in memory only). OAuth tokens are stored with the request or collection they belong to.
 - **Git sync** never sends secrets: auth tokens, passwords, API key values, OAuth secrets/tokens and environment values are left out of every commit, and a pull keeps your local copies. Your Git access token is stored in this browser only (one per provider), or in memory if you turn off *Remember token*.
 - **Backups** exclude credentials (tokens, passwords, secret variables) unless you opt in, and never contain AI API keys. Generated documentation never prints secrets.
@@ -402,6 +409,7 @@ src/
     ai/         providers and context building
   extension/    background service worker, DevTools page
   lib/transport/  one HTTP, WebSocket, file-save and link API for web, extension and desktop
+  lib/update-check.ts  the once-a-day GitHub release check behind the update notification
   types/  data/
 tests/          Vitest suites (mirrors src/)
 e2e/            Puppeteer browser tests against the production build
@@ -426,13 +434,13 @@ Stack: React 19, TypeScript (strict), Vite, Tailwind CSS, Zustand, Recharts, Luc
 
 ```bash
 npm run typecheck     # TypeScript (the tests are type-checked too)
-npm test              # Vitest: ~300 unit tests (see below)
+npm test              # Vitest: ~380 unit tests (see below)
 npm run test:watch
 npx vite build && npm run check:dist
 npx vite build && npm run test:e2e   # real-browser tests (needs Chrome/Chromium; set CHROME_PATH if not auto-detected)
 ```
 
-**Tests** (`tests/`) run in Node with no browser and cover the logic that matters most: variable resolution, request building, cURL / Postman / OpenAPI import and export, code generation, assertions, JSONPath, OAuth 2.0 / Digest / AWS SigV4 (against the RFC and AWS reference vectors), the `pm.*` script engine (including `pm.sendRequest`, bundled libraries, timeouts and isolation), the request pipeline and Collection Runner, backup and restore, persistence, and WebSocket / SSE against real local servers, and the Git layer (file format round-trips, three-way sync between two simulated users, status badges and the GitHub, GitLab, Gitea and Bitbucket adapters against in-memory servers).
+**Tests** (`tests/`) run in Node with no browser and cover the logic that matters most: variable resolution, request building, cURL / Postman / OpenAPI import and export, code generation, assertions, JSONPath, OAuth 2.0 / Digest / AWS SigV4 (against the RFC and AWS reference vectors), the `pm.*` script engine (including `pm.sendRequest`, bundled libraries, timeouts and isolation), the request pipeline and Collection Runner, backup and restore, persistence, and WebSocket / SSE against real local servers, the Git layer (file format round-trips, three-way sync between two simulated users, status badges and the GitHub, GitLab, Gitea and Bitbucket adapters against in-memory servers), and the release update check (version comparison, daily throttle, announce-once).
 
 **End-to-end tests** (`e2e/`) drive the production build in a real Chrome/Chromium with Puppeteer: sending a request, undefined-variable messaging, persistence across reload, the script sandbox stopping an infinite loop, docs/OpenAPI export with downloads, and the full Git sync flow (upload, local-change and remote-change badges, pull) against an in-memory GitLab. They run in CI as a separate job. They do not load the extension itself (service worker and DevTools panel are not covered).
 
@@ -444,7 +452,7 @@ npx vite build && npm run test:e2e   # real-browser tests (needs Chrome/Chromium
 
 ## Roadmap
 
-Done recently: Git sync for teams (GitHub, GitLab, Gitea/Forgejo, Bitbucket) with sidebar status · Swagger/OpenAPI generator · descriptions for requests, folders and collections · browser end-to-end tests in CI · `pm.sendRequest`, lodash/CryptoJS/moment and a Worker-based script engine · OAuth 2.0, Digest and AWS Signature v4 · WebSocket and Server-Sent Events · workspace backup/restore.
+Done recently: Import a collection from a Git URL (HTTPS/SSH) · five themes with follow-system appearance · update notifications in the desktop app and extension · Git sync for teams (GitHub, GitLab, Gitea/Forgejo, Bitbucket) with sidebar status · Swagger/OpenAPI generator · descriptions for requests, folders and collections · browser end-to-end tests in CI · `pm.sendRequest`, lodash/CryptoJS/moment and a Worker-based script engine · OAuth 2.0, Digest and AWS Signature v4 · WebSocket and Server-Sent Events · workspace backup/restore.
 
 Planned, roughly in this order:
 
