@@ -4,8 +4,14 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
 ### Added
 - **Import a collection from Git.** Paste an HTTPS or SSH repository URL (for example `https://github.com/acme/api-collections.git` or `git@gitlab.com:group/api-collections.git`), preview the collections it contains, and import one or more. GitHub, GitLab, Gitea/Forgejo and Bitbucket are read through their API; other hosts and real SSH transport use the desktop app's system `git` clone. Imported collections stay linked to the same remote folder, so **Sync with Git** keeps working.
+- **Five theme palettes.** Light, Dark, Midnight, Nord and Solarized, plus a **Follow system appearance** switch. Charts, toolbars and the DevTools panel follow the selected palette.
+
+### Fixed
+- Git sync: an imported collection no longer offers to push unrelated local environments on its first sync. Imported links leave environment sync off until it is enabled, and existing links migrate automatically.
 
 ## [0.2.1] - 2026-12-01
 
