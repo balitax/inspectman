@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Braces, Cable, Check, FileText, PlayCircle, Radio, ChevronRight, Copy, Download, FileCode2, GitBranch, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
+import { ArrowDown, ArrowUp, Braces, Cable, Check, FileText, PlayCircle, Radio, ChevronRight, Copy, Download, GitBranch, Folder, FolderOpen, FolderPlus, Inbox, MoreHorizontal, Pencil, Plus, Search, Settings2, Terminal, Trash2, Upload } from 'lucide-react'
 import { MethodBadge, StatusBadge, requestLabel } from '@/components/ui/Badges'
 import { IconButton } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Controls'
@@ -257,7 +257,6 @@ export function Sidebar() {
               <button onClick={() => setGitImportOpen(true)} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg" title="Import a collection from an HTTPS or SSH Git URL"><GitBranch className="h-3.5 w-3.5" />Import from Git…</button>
               <input ref={fileInput} type="file" accept=".json,.yaml,.yml,application/json" hidden aria-label="Import Postman, OpenAPI or Swagger file" onChange={(e) => void importFile(e.target.files?.[0])} />
             </div>
-            <p className="flex items-start gap-1.5 px-3 pb-2 pt-1 text-2xs text-muted"><FileCode2 className="mt-0.5 h-3 w-3 shrink-0" />Postman v2.x · OpenAPI 3 · Swagger 2 · cURL</p>
           </>
         ) : recent.length ? (
           <ul>
