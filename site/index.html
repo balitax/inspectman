@@ -44,7 +44,7 @@
     <a class="btn btn-primary" href="https://github.com/balitax/inspectman/releases/latest">Download the Chrome extension</a>
     <a class="btn" href="https://github.com/balitax/inspectman">View on GitHub</a>
   </div>
-  <p class="fine">Free and open source under the MIT license. Works in Chrome 114 and newer, or run the web app yourself.</p>
+  <p class="fine">Free and open source under the MIT license. Chrome 114 and newer, a macOS or Windows desktop app, or run the web app yourself.</p>
 
   <div class="wire" id="wire" aria-hidden="true"></div>
 
@@ -61,14 +61,14 @@
     <li><strong>Local-first</strong><span>Collections, history and settings stay in your browser.</span></li>
     <li><strong>Private</strong><span>Secrets never leave your machine when you sync or export.</span></li>
     <li><strong>Open source</strong><span>MIT licensed. React, TypeScript and a sandboxed script engine.</span></li>
-    <li><strong>Tested</strong><span>More than 300 automated tests run on every push, in a real browser too.</span></li>
+    <li><strong>Tested</strong><span>More than 370 automated tests run on every push, in a real browser too.</span></li>
   </ul>
 </header>
 
 <section class="row wrap" id="build">
   <div class="copy">
     <h2>Build requests the way you already think about them.</h2>
-    <p>Tabs, folders, variables and environments, with the auth you actually meet in the wild: OAuth 2.0 with PKCE, Digest and AWS Signature v4. Light or dark, your call.</p>
+    <p>Tabs, folders, variables and environments, with the auth you actually meet in the wild: OAuth 2.0 with PKCE, Digest and AWS Signature v4. Five themes — Light, Dark, Midnight, Nord and Solarized — plus a switch to follow your system.</p>
     <ul class="ticks">
       <li><code>{{variables}}</code> are highlighted in the URL bar, and undefined ones are explained instead of failing as a vague network error.</li>
       <li>OAuth 2.0 tokens refresh on their own when you press Send.</li>
@@ -96,7 +96,7 @@
   <div class="wrap">
     <div class="night-head">
       <h2>Share collections through the Git you already use.</h2>
-      <p>No Inspectman server and no new account. Pick GitHub, GitLab, Gitea or Forgejo, or Bitbucket, including servers you host yourself, and press Sync.</p>
+      <p>No Inspectman server and no new account. Pick GitHub, GitLab, Gitea or Forgejo, or Bitbucket, including servers you host yourself, and press Sync. Starting from scratch? Paste a repository URL and <strong>Import from Git</strong> brings its collections straight into your sidebar.</p>
     </div>
     <div class="git-grid">
       <div class="window dark"><img src="img/git-sync.webp" width="1360" height="982" loading="lazy" alt="The Sync dialog showing one change to push, one to pull and one conflict to resolve"></div>
@@ -177,7 +177,7 @@
 <section class="privacy wrap" id="privacy">
   <h2>Your requests are nobody’s business but yours.</h2>
   <div class="privacy-copy">
-    <p>There is no Inspectman server. Collections, environments and history live in your browser. The only network calls the app makes are the ones you ask for: your requests, the AI provider you configured, and the Git host you sync with.</p>
+    <p>There is no Inspectman server. Collections, environments and history live in your browser. The only network calls the app makes are the ones you ask for: your requests, the AI provider you configured, and the Git host you sync with. The desktop app and the extension also read the GitHub Releases page once a day to tell you about a newer version — read-only, and you can turn it off.</p>
     <p>The extension asks for broad host access because an API client has to reach any host. The README explains every permission, and the code is there to read.</p>
   </div>
 </section>
@@ -193,15 +193,22 @@
       <li>Open <code>chrome://extensions</code>, switch on <strong>Developer mode</strong> and choose <strong>Load unpacked</strong>.</li>
       <li>Press <kbd>F12</kbd> and open the <strong>Inspectman</strong> panel, or click the toolbar icon for the full app.</li>
     </ol>
-    <div class="web">
-      <h3>Prefer the web app?</h3>
-      <p>Requests are subject to browser CORS rules, and there is no page capture, but everything else works.</p>
-      <div class="code">
-        <pre><code>git clone https://github.com/balitax/inspectman.git
+    <div class="side">
+      <div class="web">
+        <h3>Prefer a desktop app?</h3>
+        <p>macOS (universal, about 12 MB) and Windows (about 4 MB) installers are on the <a href="https://github.com/balitax/inspectman/releases/latest">latest release</a>. Same app, no CORS, its own cookie jar — and it tells you when a newer version is available.</p>
+        <p class="dl"><a href="https://github.com/balitax/inspectman/releases/latest">Download for macOS</a><span aria-hidden="true">·</span><a href="https://github.com/balitax/inspectman/releases/latest">Download for Windows</a></p>
+      </div>
+      <div class="web">
+        <h3>Prefer the web app?</h3>
+        <p>Requests are subject to browser CORS rules, and there is no page capture, but everything else works.</p>
+        <div class="code">
+          <pre><code>git clone https://github.com/balitax/inspectman.git
 cd inspectman
 npm install
 npm run dev</code></pre>
-        <button type="button" class="copy-btn" data-copy="git clone https://github.com/balitax/inspectman.git&#10;cd inspectman&#10;npm install&#10;npm run dev">Copy</button>
+          <button type="button" class="copy-btn" data-copy="git clone https://github.com/balitax/inspectman.git&#10;cd inspectman&#10;npm install&#10;npm run dev">Copy</button>
+        </div>
       </div>
     </div>
   </div>
