@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-12
+
+### Added
+- **Update notifications.** The desktop app and the extension check GitHub Releases once a day and announce a newer version exactly once, with a button that opens the release page. Settings → About gains a manual **Check now** button and a **Notify me about new versions** switch. The web build never checks.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added
