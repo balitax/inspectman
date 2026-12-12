@@ -1,8 +1,12 @@
-export type ThemePreference = 'system' | 'dark' | 'light'
+export type ThemeName = 'light' | 'dark' | 'midnight' | 'nord' | 'solarized'
+/** Kept for callers that want to type a stored preference (includes the automatic mode). */
+export type ThemePreference = ThemeName | 'system'
 export type LandingPage = 'workspace' | 'requests' | 'statistics' | 'mocks' | 'assistant' | 'settings'
 
 export interface Settings {
-  theme: ThemePreference
+  theme: ThemeName
+  /** Resolve Light/Dark from the OS (or DevTools) instead of the selected palette. */
+  followSystem: boolean
   landingPage: LandingPage
   compactMode: boolean
   captureFetch: boolean
@@ -25,6 +29,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
+  followSystem: false,
   landingPage: 'workspace',
   compactMode: false,
   captureFetch: true,

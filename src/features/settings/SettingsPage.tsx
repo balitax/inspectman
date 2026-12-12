@@ -1,12 +1,14 @@
-import { ExternalLink, Monitor, Moon, RotateCcw, Sun } from 'lucide-react'
+import { Check, ExternalLink, RotateCcw } from 'lucide-react'
 import { AiSettings } from './AiSettings'
 import { DataSettings } from './DataSettings'
 import { Tag } from '@/components/ui/Badges'
 import { Button } from '@/components/ui/Button'
-import { Segmented, Select, Switch } from '@/components/ui/Controls'
+import { Select, Switch } from '@/components/ui/Controls'
 import { cookiesAvailable } from '@/lib/cookies'
 import { isDesktop } from '@/lib/env'
 import { APP_VERSION, DOCS_URL, GITHUB_URL, IOS_APP_URL, ISSUES_URL, RELEASES_URL, TAGLINE } from '@/lib/constants'
+import { THEMES } from '@/lib/themes'
+import { cn } from '@/lib/utils'
 import { useSettingsStore } from '@/stores/settings-store'
 import { toast } from '@/stores/toast-store'
 import type { LandingPage, Settings } from '@/types/settings'
@@ -42,12 +44,37 @@ export function SettingsPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl space-y-4 p-4">
         <Section title="General">
-          <Row title="Theme" hint="System follows your OS appearance.">
-            <Segmented label="Theme" value={s.theme} onChange={(v) => s.set('theme', v)} options={[
-              { value: 'system', label: <><Monitor className="h-3 w-3" />System</> },
-              { value: 'dark', label: <><Moon className="h-3 w-3" />Dark</> },
-              { value: 'light', label: <><Sun className="h-3 w-3" />Light</> },
-            ]} />
+          <div className="px-4 py-3">
+            <p className="text-sm">Theme</p>
+            <p className="mt-0.5 text-xs text-muted">Pick a palette. Your choice is stored in this browser.</p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Theme">
+              {THEMES.map((t) => {
+                const active = s.theme === t.id
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => { s.set('followSystem', false); s.set('theme', t.id) }}
+                    className={cn('rounded-lg border p-2 text-left transition-colors', active ? 'border-primary bg-primary/10' : 'border-border bg-bg hover:border-muted/40')}
+                  >
+                    <span className="flex h-8 overflow-hidden rounded-md border border-black/10 dark:border-white/10" aria-hidden>
+                      <span className="flex-1" style={{ background: t.colors[0] }} />
+                      <span className="flex-1" style={{ background: t.colors[1] }} />
+                      <span className="w-3" style={{ background: t.colors[2] }} />
+                    </span>
+                    <span className="mt-1.5 flex items-center gap-1 text-xs font-medium">
+                      {t.label}{active && <Check className="h-3 w-3 text-primary" aria-hidden />}
+                    </span>
+                    <span className="block text-2xs text-muted">{t.description}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <Row title="Follow system appearance" hint="Automatically use Light or Dark based on your OS (the selected palette is kept).">
+            <Switch label="Follow system appearance" checked={s.followSystem} onChange={(v) => s.set('followSystem', v)} />
           </Row>
           <Row title="Default landing page" hint="The page shown when Inspectman opens.">
             <Select aria-label="Default landing page" value={s.landingPage} onChange={(e) => s.set('landingPage', e.target.value as LandingPage)}>

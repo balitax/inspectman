@@ -38,7 +38,7 @@ export function Toolbar() {
         <IconButton label="Search history (/)" onClick={focusSearch}><Search className="h-4 w-4" /></IconButton>
         <IconButton label="Clear history" onClick={clear} disabled={captured.length === 0}><Trash2 className="h-4 w-4" /></IconButton>
         <ExportMenu />
-        <IconButton label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setSetting('theme', theme === 'dark' ? 'light' : 'dark')}>
+        <IconButton label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => { setSetting('followSystem', false); setSetting('theme', theme === 'dark' ? 'light' : 'dark') }}>
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </IconButton>
         <IconButton label="Settings" tipSide="left" onClick={() => go('settings')}><Settings className="h-4 w-4" /></IconButton>

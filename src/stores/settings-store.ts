@@ -16,7 +16,18 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'inspectly:settings',
-      version: 1,
+      version: 2,
+      // v2: theme is a palette; "system" became followSystem + a concrete palette.
+      migrate: (persisted, version) => {
+        const s = persisted as Partial<Settings> & { theme?: string }
+        if (version < 2) {
+          const old = s.theme as string | undefined
+          s.theme = old === 'light' || old === 'midnight' || old === 'nord' || old === 'solarized' ? old : 'dark'
+          s.followSystem = old === 'system'
+        }
+        s.followSystem ??= false
+        return s as never
+      },
       partialize: (s) => Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map((k) => [k, s[k as keyof Settings]])),
     },
   ),

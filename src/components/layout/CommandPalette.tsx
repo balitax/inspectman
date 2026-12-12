@@ -48,7 +48,7 @@ function useItems(): Item[] {
     }
     items.push({ id: 'env-manage', group: 'Actions', label: 'Manage environments', icon: <Globe className={ic} />, run: () => setEnvDialog(true) })
     if (cookiesAvailable) items.push({ id: 'cookies', group: 'Actions', label: 'Manage cookies', icon: <Cookie className={ic} />, run: () => setCookies(true) })
-    items.push({ id: 'theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: theme === 'dark' ? <Sun className={ic} /> : <Moon className={ic} />, keywords: 'dark light appearance', run: () => setSetting('theme', theme === 'dark' ? 'light' : 'dark') })
+    items.push({ id: 'theme', group: 'Actions', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: theme === 'dark' ? <Sun className={ic} /> : <Moon className={ic} />, keywords: 'dark light appearance theme midnight nord solarized', run: () => { setSetting('followSystem', false); setSetting('theme', theme === 'dark' ? 'light' : 'dark') } })
     items.push({ id: 'clear-history', group: 'Actions', label: 'Clear request history', icon: <Trash2 className={ic} />, run: clear })
 
     for (const e of environments) items.push({ id: `env-${e.id}`, group: 'Environments', label: `Use environment: ${e.name || 'Untitled'}`, hint: e.id === activeEnvId ? 'active' : undefined, icon: <Globe className={ic} />, run: () => setActiveEnv(e.id) })

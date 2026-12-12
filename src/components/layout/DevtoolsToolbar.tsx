@@ -45,7 +45,7 @@ export function DevtoolsToolbar() {
         <IconButton label="Command palette (Ctrl/⌘ K)" onClick={() => useUiStore.getState().setPalette(true)}><Command className="h-4 w-4" /></IconButton>
         <ExportMenu />
         <Button size="sm" variant="ghost" onClick={openApp} title="Open the full Inspectman app (API client)"><ExternalLink className="h-3.5 w-3.5" /><span className="hidden lg:inline">Open app</span></Button>
-        <IconButton label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => setSetting('theme', theme === 'dark' ? 'light' : 'dark')}>
+        <IconButton label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={() => { setSetting('followSystem', false); setSetting('theme', theme === 'dark' ? 'light' : 'dark') }}>
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </IconButton>
         <IconButton label="Settings" tipSide="left" onClick={() => go('settings')}><Settings className="h-4 w-4" /></IconButton>
