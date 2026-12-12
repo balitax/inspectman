@@ -292,13 +292,14 @@ export function syncLinkFor(remote: RemoteImport, dir: string): SyncLink | null 
     repo: remote.url.repo,
     branch: remote.branch,
     base,
-    includeEnvironments: true,
+    // Importing a collection must not push this machine's unrelated environments to the repository.
+    includeEnvironments: false,
     dir,
   }
 }
 
 /** Hashes of the files a collection owns, so the sidebar shows “in sync” immediately after importing. */
-export function importedHashes(remote: RemoteImport, dir: string, base: string): Record<string, string> {
+export function importedHashes(remote: RemoteImport, dir: string, base: string, includeEnvironments = true): Record<string, string> {
   const prefix = base.trim() ? base.replace(/^\/+|\/+$/g, '') + '/' : ''
   const collectionPrefix = dir.trim() ? dir.replace(/^\/+|\/+$/g, '') + '/' : ''
   const envPrefix = prefix + 'environments/'
@@ -306,7 +307,7 @@ export function importedHashes(remote: RemoteImport, dir: string, base: string):
   return Object.fromEntries(
     Object.entries(remote.files)
       .filter(([p]) => !nested.some((d) => p.startsWith(d + '/')))
-      .filter(([p]) => p.startsWith(collectionPrefix) || p.startsWith(envPrefix))
+      .filter(([p]) => p.startsWith(collectionPrefix) || (includeEnvironments && p.startsWith(envPrefix)))
       .map(([p, text]) => [p, hashText(text)]),
   )
 }

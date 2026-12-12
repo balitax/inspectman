@@ -99,7 +99,7 @@ export function GitImportDialog({ open, onClose }: { open: boolean; onClose: () 
           })
           const remembered = token.trim() || remote.url.token || ''
           if (remembered && g.rememberToken) g.setToken(link.provider, remembered)
-          g.markSynced(collection.id, link, syncKey(collection.id, link), remote.headSha, importedHashes(remote, item.dir, link.base))
+          g.markSynced(collection.id, link, syncKey(collection.id, link), remote.headSha, importedHashes(remote, item.dir, link.base, link.includeEnvironments))
         }
         count++
       }
@@ -205,7 +205,7 @@ export function GitImportDialog({ open, onClose }: { open: boolean; onClose: () 
                 </li>
               ))}
             </ul>
-            <p className="text-2xs text-muted">Imported collections are linked to this repository, so “Sync with Git” keeps working with the same folder.</p>
+            <p className="text-2xs text-muted">Imported collections are linked to this repository, so “Sync with Git” keeps working with the same folder. Environments are imported too, but environment files are only synced after you enable “Include environments” in Sync.</p>
           </section>
         )}
       </div>

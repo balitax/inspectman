@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { kv } from '@/lib/client/build'
 import { collectionToFiles, environmentsToFiles, type Files } from '@/lib/git/format'
 import { filterImportFiles, importedHashes, parseGitUrl, pickCollections, readRemote, syncLinkFor, type GitUrlInfo } from '@/lib/git/import'
+import { localFiles, makePlan } from '@/lib/git/sync'
 import type { GitProvider } from '@/lib/git/providers'
 import { draft } from '../helpers'
 import type { Collection, Environment } from '@/types/workspace'
@@ -91,7 +92,12 @@ describe('import from a remote', () => {
   it('pins the imported folder so sync keeps using the same remote directory', async () => {
     const remote = await readRemote(fakeProvider(files('api/shop')), info(), 'main')
     const link = syncLinkFor(remote, 'api/shop')!
-    expect(link).toMatchObject({ provider: 'github', repo: 'acme/api', branch: 'main', base: 'api', dir: 'api/shop' })
+    expect(link).toMatchObject({ provider: 'github', repo: 'acme/api', branch: 'main', base: 'api', dir: 'api/shop', includeEnvironments: false })
+    expect(Object.keys(importedHashes(remote, 'api/shop', link.base, link.includeEnvironments)).sort()).toEqual([
+      'api/shop/create-user.request.json',
+      'api/shop/inspectman.collection.json',
+      'api/shop/list-users.request.json',
+    ])
     const hashes = importedHashes(remote, 'api/shop', link.base)
     expect(Object.keys(hashes).sort()).toEqual([
       'api/environments/dev.env.json',
@@ -113,6 +119,37 @@ describe('import from a remote', () => {
       'inspectman.collection.json',
       'list-users.request.json',
     ])
+  })
+
+  it('does not report an unrelated local environment as a change after import', async () => {
+    const remote = await readRemote(fakeProvider(files('api/shop')), info(), 'main')
+    const link = syncLinkFor(remote, 'api/shop')!
+    const local = localFiles(remote.collections[0].collection, [{ id: 'env_other', name: 'Example', vars: [] }], {
+      base: link.base, includeEnvironments: link.includeEnvironments, dir: link.dir,
+    })
+    const remoteOwned = Object.fromEntries(Object.entries(remote.files).filter(([p]) => p.startsWith('api/shop/')))
+    const plan = makePlan({ local, remote: remoteOwned }, importedHashes(remote, 'api/shop', link.base, link.includeEnvironments))
+    expect(plan.push).toHaveLength(0)
+    expect(plan.pull).toHaveLength(0)
+    expect(plan.conflicts).toHaveLength(0)
+  })
+
+  it('pushes requests added after the import', async () => {
+    const remote = await readRemote(fakeProvider(files('api/shop')), info(), 'main')
+    const link = syncLinkFor(remote, 'api/shop')!
+    const imported = remote.collections[0].collection
+    const collection = {
+      ...imported,
+      requests: [...imported.requests, draft({ id: 'r3', name: 'New request', url: 'https://x.test/new' })],
+    }
+    const local = localFiles(collection, [{ id: 'env_other', name: 'Example', vars: [] }], {
+      base: link.base, includeEnvironments: link.includeEnvironments, dir: link.dir,
+    })
+    const remoteOwned = Object.fromEntries(Object.entries(remote.files).filter(([p]) => p.startsWith('api/shop/')))
+    const plan = makePlan({ local, remote: remoteOwned }, importedHashes(remote, 'api/shop', link.base, link.includeEnvironments))
+    expect(plan.push.map((i) => i.path)).toContain('api/shop/new-request.request.json')
+    expect(plan.pull).toHaveLength(0)
+    expect(plan.conflicts).toHaveLength(0)
   })
 
   it('refuses a repository without a collection file', async () => {

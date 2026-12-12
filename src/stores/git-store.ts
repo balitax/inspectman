@@ -50,8 +50,15 @@ export const useGitStore = create<GitState>()(persist(
   }),
   {
     name: 'inspectly:git',
-    version: 3,
-    migrate: (old, version) => migrateGitState(old, version) as never,
+    version: 4,
+    migrate: (old, version) => {
+      const o = migrateGitState(old, version) as Record<string, unknown>
+      // v4: imported links must not push this machine's unrelated environments on the first sync.
+      if (version < 4 && o.links && typeof o.links === 'object') {
+        for (const link of Object.values(o.links as Record<string, SyncLink>)) if (link?.dir) link.includeEnvironments = false
+      }
+      return o as never
+    },
     partialize: (s) => ({ watchRemote: s.watchRemote, links: s.links, provider: s.provider, baseUrl: s.baseUrl, username: s.username, repo: s.repo, branch: s.branch, base: s.base, includeEnvironments: s.includeEnvironments, rememberToken: s.rememberToken, tokens: s.rememberToken ? s.tokens : { github: '', gitlab: '', gitea: '', bitbucket: '' }, synced: s.synced }),
   },
 ))
