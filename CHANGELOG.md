@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+- **Import a collection from Git.** Paste an HTTPS or SSH repository URL (for example `https://github.com/acme/api-collections.git` or `git@gitlab.com:group/api-collections.git`), preview the collections it contains, and import one or more. GitHub, GitLab, Gitea/Forgejo and Bitbucket are read through their API; other hosts and real SSH transport use the desktop app's system `git` clone. Imported collections stay linked to the same remote folder, so **Sync with Git** keeps working.
+
 ## [0.2.1] - 2026-12-01
 
 ### Added

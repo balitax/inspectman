@@ -35,10 +35,12 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
   const [state, setState] = useState<{ pv: Preview; plan: Plan } | null>(null)
   const [choices, setChoices] = useState<Record<string, Choice>>({})
   const [message, setMessage] = useState('')
+  // The exact remote folder of this collection (set by Import from Git). Per collection, not global.
+  const [dir, setDir] = useState(() => useGitStore.getState().links[id]?.dir ?? '')
   const autoChecked = useRef(false)
 
-  const cfg: SyncConfig = { base: g.base.trim(), includeEnvironments: g.includeEnvironments }
-  const link: SyncLink = { provider: g.provider, baseUrl: g.baseUrl, username: g.username, repo: g.repo, branch: g.branch, base: g.base, includeEnvironments: g.includeEnvironments }
+  const cfg: SyncConfig = { base: g.base.trim(), includeEnvironments: g.includeEnvironments, dir: dir.trim() || undefined }
+  const link: SyncLink = { provider: g.provider, baseUrl: g.baseUrl, username: g.username, repo: g.repo, branch: g.branch, base: g.base, includeEnvironments: g.includeEnvironments, dir: dir.trim() || undefined }
   /** Snapshot from the last sync is only valid for the same repo/branch/folder. */
   const key = syncKey(id, link)
   const target = (): GitProvider => createProvider({ kind: g.provider, repo: g.repo, branch: g.branch, token: g.tokens[g.provider], baseUrl: g.baseUrl.trim() || undefined, username: g.username.trim() || undefined })
@@ -93,7 +95,7 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
     <div className="space-y-4">
       {!editing ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-xs">
-          <span className="min-w-0 truncate"><span className="font-medium">{info.label}</span> · <span className="mono">{g.repo.trim()}@{g.branch.trim() || 'main'}</span>{cfg.base ? <> · <span className="mono">{cfg.base}/</span></> : null}{g.baseUrl.trim() ? <span className="text-muted"> · {g.baseUrl.trim()}</span> : null}</span>
+          <span className="min-w-0 truncate"><span className="font-medium">{info.label}</span> · <span className="mono">{g.repo.trim()}@{g.branch.trim() || 'main'}</span>{dir.trim() || cfg.base ? <> · <span className="mono">{dir.trim() || cfg.base}/</span></> : null}{g.baseUrl.trim() ? <span className="text-muted"> · {g.baseUrl.trim()}</span> : null}</span>
           <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Change</Button>
         </div>
       ) : (
@@ -101,14 +103,14 @@ function Body({ id, onClose }: { id: string; onClose: () => void }) {
           <p className="text-xs text-muted">Share “{col.name}” with your team through a Git repository. Each request is its own file, so teammates editing <em>different</em> requests never conflict. <span className="font-medium text-fg">Secrets are never pushed.</span></p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Provider">{(fid) => (
-              <Select id={fid} value={g.provider} onChange={(e) => { g.set({ provider: e.target.value as ProviderKind }); setState(null); setError('') }}>
+              <Select id={fid} value={g.provider} onChange={(e) => { g.set({ provider: e.target.value as ProviderKind }); setDir(''); setState(null); setError('') }}>
                 {PROVIDERS.map((p) => <option key={p.kind} value={p.kind}>{p.label}</option>)}
               </Select>
             )}</Field>
-            {info.selfHosted !== 'none' && <Field label="Server address" hint={info.selfHosted === 'optional' ? 'Leave blank for the public site' : 'Your server, or blank for the default'}>{(fid) => <Input id={fid} value={g.baseUrl} onChange={(e) => { g.set({ baseUrl: e.target.value }); setState(null) }} placeholder={info.serverPlaceholder} />}</Field>}
-            <Field label="Repository" hint={info.repoHint}>{(fid) => <Input id={fid} value={g.repo} onChange={(e) => { g.set({ repo: e.target.value }); setState(null) }} placeholder="acme/api-collections" />}</Field>
+            {info.selfHosted !== 'none' && <Field label="Server address" hint={info.selfHosted === 'optional' ? 'Leave blank for the public site' : 'Your server, or blank for the default'}>{(fid) => <Input id={fid} value={g.baseUrl} onChange={(e) => { g.set({ baseUrl: e.target.value }); setDir(''); setState(null) }} placeholder={info.serverPlaceholder} />}</Field>}
+            <Field label="Repository" hint={info.repoHint}>{(fid) => <Input id={fid} value={g.repo} onChange={(e) => { g.set({ repo: e.target.value }); setDir(''); setState(null) }} placeholder="acme/api-collections" />}</Field>
             <Field label="Branch">{(fid) => <Input id={fid} value={g.branch} onChange={(e) => { g.set({ branch: e.target.value }); setState(null) }} placeholder="main" />}</Field>
-            <Field label="Folder in repo" hint="Optional, e.g. api">{(fid) => <Input id={fid} value={g.base} onChange={(e) => { g.set({ base: e.target.value }); setState(null) }} placeholder="(repo root)" />}</Field>
+            <Field label="Folder in repo" hint={dir ? `Imported from ${dir}` : 'Optional, e.g. api'}>{(fid) => <Input id={fid} value={g.base} onChange={(e) => { g.set({ base: e.target.value }); setDir(''); setState(null) }} placeholder="(repo root)" />}</Field>
             {g.provider === 'bitbucket' && <Field label="Username" hint="Only for app passwords; blank for access tokens">{(fid) => <Input id={fid} value={g.username} onChange={(e) => g.set({ username: e.target.value })} autoComplete="off" />}</Field>}
             <Field label={info.tokenLabel} hint={info.tokenHint}>{(fid) => <Input id={fid} type="password" autoComplete="off" value={g.tokens[g.provider]} onChange={(e) => g.setToken(g.provider, e.target.value)} placeholder="paste token" />}</Field>
           </div>

@@ -28,6 +28,8 @@ export interface GitProvider {
   kind: ProviderKind
   label: string
   whoAmI(): Promise<string>
+  /** Repository default branch (used when importing a URL without an explicit branch). */
+  getDefaultBranch?(): Promise<string>
   getHead(): Promise<Head>
   /** All `.json` files (path → opaque ref) under `prefix` at `head`. Missing folder = {}. */
   listJson(head: Head, prefix: string): Promise<Record<string, string>>

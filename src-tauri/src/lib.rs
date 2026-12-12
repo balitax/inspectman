@@ -153,6 +153,111 @@ async fn diagnose_connection(url: String) -> Option<String> {
     }
 }
 
+/// Collection files returned by `git_import` (repository-relative path → text).
+#[derive(serde::Serialize)]
+struct GitImport {
+    head: String,
+    branch: String,
+    files: std::collections::HashMap<String, String>,
+}
+
+fn is_import_file(path: &std::path::Path) -> bool {
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else { return false };
+    name == "inspectman.collection.json" || name.ends_with(".request.json") || name.ends_with(".env.json")
+}
+
+/// Accepts HTTPS and SSH Git URLs only. Arguments are passed to `git` directly (never through a shell), and a
+/// leading `-` or any control/whitespace character is rejected so the URL can never become a git option.
+fn validate_git_url(url: &str) -> Result<(), String> {
+    let u = url.trim();
+    if u.is_empty() { return Err("Enter a Git URL first.".into()); }
+    if u.starts_with('-') || u.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("That Git URL is not valid. Spaces and control characters are not allowed.".into());
+    }
+    let https = u.starts_with("https://") || u.starts_with("http://");
+    let ssh = u.starts_with("ssh://") || u.starts_with("git+ssh://");
+    let scp = !u.contains("://") && u.contains(':');
+    if !(https || ssh || scp) {
+        return Err("Use an HTTPS or SSH Git URL (for example https://github.com/owner/repo.git or git@github.com:owner/repo.git).".into());
+    }
+    Ok(())
+}
+
+fn collect_import_files(
+    root: &std::path::Path,
+    dir: &std::path::Path,
+    out: &mut std::collections::HashMap<String, String>,
+    count: &mut usize,
+) -> Result<(), String> {
+    for entry in std::fs::read_dir(dir).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path();
+        let file_type = entry.file_type().map_err(|e| e.to_string())?;
+        if file_type.is_symlink() { continue; }
+        if file_type.is_dir() {
+            if path.file_name().and_then(|n| n.to_str()) == Some(".git") { continue; }
+            collect_import_files(root, &path, out, count)?;
+        } else if file_type.is_file() && is_import_file(&path) {
+            *count += 1;
+            if *count > 5_000 { return Err("The repository has too many collection files (limit 5000).".into()); }
+            let len = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
+            if len > 20 * 1024 * 1024 { return Err(format!("{} is too large (limit 20 MB).", path.display())); }
+            let text = std::fs::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+            let rel = path.strip_prefix(root).map_err(|e| e.to_string())?.to_string_lossy().replace('\\', "/");
+            out.insert(rel, text);
+        }
+    }
+    Ok(())
+}
+
+/// Desktop only: clones a Git URL (HTTPS or SSH) with the system `git` and returns its collection files.
+/// SSH uses the user's agent/keys; set `GIT_TERMINAL_PROMPT=0` so a missing credential fails instead of hanging.
+#[tauri::command]
+async fn git_import(url: String, branch: Option<String>) -> Result<GitImport, String> {
+    tauri::async_runtime::spawn_blocking(move || git_import_blocking(url, branch))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn git_import_blocking(url: String, branch: Option<String>) -> Result<GitImport, String> {
+    validate_git_url(&url)?;
+    let dir = std::env::temp_dir().join(format!(
+        "inspectman-git-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0),
+    ));
+    let result = (|| -> Result<GitImport, String> {
+        let mut cmd = std::process::Command::new("git");
+        cmd.arg("clone").arg("--depth").arg("1");
+        if let Some(b) = branch.as_deref().map(str::trim).filter(|b| !b.is_empty()) {
+            if b.starts_with('-') || b.chars().any(|c| c.is_control() || c.is_whitespace()) {
+                return Err("Invalid branch name.".into());
+            }
+            cmd.arg("--branch").arg(b);
+        }
+        cmd.arg("--").arg(&url).arg(&dir);
+        cmd.env("GIT_TERMINAL_PROMPT", "0");
+        if url.starts_with("ssh://") || url.starts_with("git+ssh://") || (!url.contains("://") && url.contains(':')) {
+            cmd.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes -o ConnectTimeout=20");
+        }
+        let out = cmd.output().map_err(|e| format!("Could not run git: {e}. Install Git and make sure it is on PATH."))?;
+        if !out.status.success() {
+            let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            return Err(if err.is_empty() { "git clone failed.".into() } else { err });
+        }
+        let head_out = std::process::Command::new("git").arg("-C").arg(&dir).arg("rev-parse").arg("HEAD").output().map_err(|e| e.to_string())?;
+        if !head_out.status.success() { return Err("Could not read the cloned repository.".into()); }
+        let head = String::from_utf8_lossy(&head_out.stdout).trim().to_string();
+        let branch_out = std::process::Command::new("git").arg("-C").arg(&dir).arg("rev-parse").arg("--abbrev-ref").arg("HEAD").output().map_err(|e| e.to_string())?;
+        let branch = String::from_utf8_lossy(&branch_out.stdout).trim().to_string();
+        let mut files = std::collections::HashMap::new();
+        collect_import_files(&dir, &dir, &mut files, &mut 0)?;
+        Ok(GitImport { head, branch, files })
+    })();
+    let _ = std::fs::remove_dir_all(&dir);
+    result
+}
+
 /// A suggested file name without path separators or control characters.
 fn safe_file_name(name: &str) -> String {
     let cleaned: String = name
@@ -165,7 +270,7 @@ fn safe_file_name(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{diagnose_connection, error_chain, safe_file_name, wait_for_callback};
+    use super::{collect_import_files, diagnose_connection, error_chain, is_import_file, safe_file_name, validate_git_url, wait_for_callback};
     use std::io::{Read, Write};
     use std::net::TcpStream;
     use std::sync::atomic::AtomicBool;
@@ -220,6 +325,37 @@ mod tests {
     }
 
     #[test]
+    fn git_urls_are_validated_before_reaching_git() {
+        assert!(validate_git_url("https://github.com/owner/repo.git").is_ok());
+        assert!(validate_git_url("ssh://git@gitlab.example.com/group/repo.git").is_ok());
+        assert!(validate_git_url("git@github.com:owner/repo.git").is_ok());
+        assert!(validate_git_url("--upload-pack=evil").is_err());
+        assert!(validate_git_url("https://example.com/a b").is_err());
+        assert!(validate_git_url("ftp://example.com/repo.git").is_err());
+        assert!(validate_git_url("").is_err());
+    }
+
+    #[test]
+    fn only_collection_files_are_imported() {
+        let root = std::env::temp_dir().join(format!("inspectman-import-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("api/shop")).unwrap();
+        std::fs::create_dir_all(root.join("api/environments")).unwrap();
+        std::fs::write(root.join("api/shop/inspectman.collection.json"), "{}").unwrap();
+        std::fs::write(root.join("api/shop/get.request.json"), "{}").unwrap();
+        std::fs::write(root.join("api/shop/package.json"), "{}").unwrap();
+        std::fs::write(root.join("api/environments/dev.env.json"), "{}").unwrap();
+        let mut files = std::collections::HashMap::new();
+        collect_import_files(&root, &root, &mut files, &mut 0).unwrap();
+        assert_eq!(files.len(), 3);
+        assert!(files.contains_key("api/shop/inspectman.collection.json"));
+        assert!(files.contains_key("api/shop/get.request.json"));
+        assert!(files.contains_key("api/environments/dev.env.json"));
+        assert!(!is_import_file(std::path::Path::new("api/shop/package.json")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn file_names_cannot_escape_or_be_empty() {
         assert_eq!(safe_file_name("../../etc/passwd"), "_.._etc_passwd");
         assert_eq!(safe_file_name("a:b*c?.json"), "a_b_c_.json");
@@ -237,7 +373,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(OAuthState::default())
-        .invoke_handler(tauri::generate_handler![report, trace, save_text_file, oauth_loopback, oauth_loopback_cancel, diagnose_connection])
+        .invoke_handler(tauri::generate_handler![report, trace, save_text_file, oauth_loopback, oauth_loopback_cancel, diagnose_connection, git_import])
         .run(tauri::generate_context!())
         .expect("error while running Inspectman");
 }

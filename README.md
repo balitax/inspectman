@@ -76,6 +76,7 @@
 
 **Collaborate and document**
 - **Sync with Git** (GitHub, GitLab, Gitea/Forgejo, Bitbucket; self-hosted supported): one-click, per-request three-way merge with conflict choices, secrets never pushed ([details](#team-collaboration-with-git)).
+- **Import from Git**: paste an HTTPS or SSH repository URL, preview the collections it contains and import them. GitHub, GitLab, Gitea/Forgejo and Bitbucket are read through their API; other hosts and real SSH transport use the desktop app's `git` clone.
 - **Sync status in the sidebar**: in sync, unpushed changes, or new commits on the remote.
 - **API documentation**: Markdown, a self-contained HTML page, or a **Swagger/OpenAPI 3** spec (JSON, YAML or a Swagger UI page) ([details](#api-documentation)).
 
@@ -394,7 +395,7 @@ src/
   hooks/        theme, variables, sync status and background remote watch
   lib/
     client/     build, send, runner, assertions, codegen, docs, curl/postman/openapi import, postman and openapi export
-    git/        file format, three-way sync, status, and one adapter per Git host (providers/)
+    git/        file format, three-way sync, import from a Git URL, status, and one adapter per Git host (providers/)
     auth/       digest, AWS SigV4, OAuth 2.0 (PKCE), MD5
     realtime/   Server-Sent Events parser
     script/     QuickJS engine and the guest runtime that implements pm.*

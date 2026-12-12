@@ -7,7 +7,7 @@ export function giteaProvider(c: ProviderConfig, owner: string, repo: string): G
   const base = trimUrl(c.baseUrl) || 'https://gitea.com'
   const api = `${base}/api/v1`
   const o = { label: 'Gitea', tokenHelp: 'The token needs the “repository” scope with write access.' }
-  const headers = (json?: boolean) => ({ Authorization: `token ${c.token}`, Accept: 'application/json', ...(json ? { 'Content-Type': 'application/json' } : {}) })
+  const headers = (json?: boolean) => ({ ...(c.token ? { Authorization: `token ${c.token}` } : {}), Accept: 'application/json', ...(json ? { 'Content-Type': 'application/json' } : {}) })
   const r = `${api}/repos/${owner}/${repo}`
 
   const tip = async () => {
@@ -21,6 +21,7 @@ export function giteaProvider(c: ProviderConfig, owner: string, repo: string): G
   return {
     kind: 'gitea', label: 'Gitea',
     whoAmI: async () => (await http<{ login: string }>(o, `${api}/user`, { headers: headers() })).login,
+    getDefaultBranch: async () => (await http<{ default_branch: string }>(o, r, { headers: headers() })).default_branch,
     getHead: async () => ({ sha: await tip() }),
     async listJson(head, prefix) {
       const p = prefix ? prefix.replace(/\/$/, '') + '/' : ''

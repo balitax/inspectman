@@ -6,7 +6,7 @@ import { ConflictError, BRANCH_MOVED, GitProviderError, type CommitChange, type 
 export function githubProvider(c: ProviderConfig, owner: string, repo: string): GitProvider {
   const api = c.baseUrl ? `${trimUrl(c.baseUrl)}/api/v3` : 'https://api.github.com'
   const o = { label: 'GitHub', tokenHelp: 'The token needs “Contents: Read and write” on this repository.' }
-  const headers = (json?: boolean) => ({ Accept: 'application/vnd.github+json', Authorization: `Bearer ${c.token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(json ? { 'Content-Type': 'application/json' } : {}) })
+  const headers = (json?: boolean) => ({ Accept: 'application/vnd.github+json', ...(c.token ? { Authorization: `Bearer ${c.token}` } : {}), 'X-GitHub-Api-Version': '2022-11-28', ...(json ? { 'Content-Type': 'application/json' } : {}) })
   const r = `${api}/repos/${owner}/${repo}`
   const get = <T>(path: string) => http<T>(o, r + path, { headers: headers() })
   const send = <T>(path: string, method: string, body: unknown) => http<T>(o, r + path, { method, headers: headers(true), body: JSON.stringify(body) })
@@ -14,6 +14,7 @@ export function githubProvider(c: ProviderConfig, owner: string, repo: string): 
   return {
     kind: 'github', label: 'GitHub',
     whoAmI: async () => (await http<{ login: string }>(o, `${api}/user`, { headers: headers() })).login,
+    getDefaultBranch: async () => (await get<{ default_branch: string }>('')).default_branch,
     async getHead() {
       try {
         const b = await get<{ commit: { sha: string; commit: { tree: { sha: string } } } }>(`/branches/${encodeURIComponent(c.branch)}`)

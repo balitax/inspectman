@@ -21,6 +21,7 @@ import type { Collection, RequestDraft } from '@/types/workspace'
 import { CollectionDialog } from './CollectionDialog'
 import { useRemoteWatch, useSyncBadges, type SyncBadge } from '@/hooks/use-sync-status'
 import { DescriptionDialog } from './DescriptionDialog'
+import { GitImportDialog } from './GitImportDialog'
 import { GitSyncDialog } from './GitSyncDialog'
 import { OpenApiDialog } from './OpenApiDialog'
 import { ImportCurlDialog } from './ImportCurlDialog'
@@ -209,6 +210,7 @@ export function Sidebar() {
   useRemoteWatch()
   const [docsFor, setDocsFor] = useState<string | null>(null)
   const [curlOpen, setCurlOpen] = useState(false)
+  const [gitImportOpen, setGitImportOpen] = useState(false)
   const [runTarget, setRunTarget] = useState<{ collectionId: string; folder?: string[] } | null>(null)
   const q = query.trim().toLowerCase()
 
@@ -252,6 +254,7 @@ export function Sidebar() {
               <button onClick={() => createCollection('New collection')} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg"><FolderPlus className="h-3.5 w-3.5" />New collection</button>
               <button onClick={() => fileInput.current?.click()} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg" title="Postman Collection/Environment or OpenAPI/Swagger (.json, .yaml)"><Upload className="h-3.5 w-3.5" />Import file…</button>
               <button onClick={() => setCurlOpen(true)} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg"><Terminal className="h-3.5 w-3.5" />Import cURL…</button>
+              <button onClick={() => setGitImportOpen(true)} className="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-fg" title="Import a collection from an HTTPS or SSH Git URL"><GitBranch className="h-3.5 w-3.5" />Import from Git…</button>
               <input ref={fileInput} type="file" accept=".json,.yaml,.yml,application/json" hidden aria-label="Import Postman, OpenAPI or Swagger file" onChange={(e) => void importFile(e.target.files?.[0])} />
             </div>
             <p className="flex items-start gap-1.5 px-3 pb-2 pt-1 text-2xs text-muted"><FileCode2 className="mt-0.5 h-3 w-3 shrink-0" />Postman v2.x · OpenAPI 3 · Swagger 2 · cURL</p>
@@ -275,6 +278,7 @@ export function Sidebar() {
       <RunnerDialog target={runTarget} onClose={() => setRunTarget(null)} />
       <OpenApiDialog collectionId={docsFor} onClose={() => setDocsFor(null)} />
       <GitSyncDialog collectionId={syncFor} onClose={() => setSyncFor(null)} />
+      <GitImportDialog open={gitImportOpen} onClose={() => setGitImportOpen(false)} />
       <CollectionDialog collectionId={settingsFor} onClose={() => setSettingsFor(null)} />
       <ImportCurlDialog open={curlOpen} onClose={() => setCurlOpen(false)} onImport={(d) => { openDraft(d); toast.success('Imported from cURL — send it, or save it to a collection') }} />
     </div>

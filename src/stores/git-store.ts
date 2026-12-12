@@ -11,6 +11,8 @@ export interface SyncLink {
   branch: string
   base: string
   includeEnvironments: boolean
+  /** Exact repository-relative collection directory (set when the collection was imported from Git). */
+  dir?: string
 }
 
 interface GitState {
@@ -56,7 +58,7 @@ export const useGitStore = create<GitState>()(persist(
 
 /** Key under which the last-sync snapshot of a collection is stored (valid only for the same repo/branch/folder). */
 export const syncKey = (collectionId: string, l: SyncLink) =>
-  `${collectionId}|${l.provider}|${l.baseUrl.trim()}|${l.repo.trim()}|${l.branch.trim() || 'main'}|${l.base.trim()}|${l.includeEnvironments}`
+  `${collectionId}|${l.provider}|${l.baseUrl.trim()}|${l.repo.trim()}|${l.branch.trim() || 'main'}|${l.base.trim()}|${(l.dir ?? '').trim()}|${l.includeEnvironments}`
 
 /**
  * Upgrades persisted state. Only v1 (a single `token`) needs conversion; v2+ already has per-provider `tokens`,

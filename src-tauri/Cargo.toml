@@ -12,6 +12,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 # `unsafe-headers` lets requests carry headers a browser forbids (Cookie, Origin, Referer, ...).
 # The plugin's default `cookies` feature is OFF on purpose: it keeps a hidden, persistent cookie jar that silently

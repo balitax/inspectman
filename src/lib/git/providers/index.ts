@@ -28,11 +28,11 @@ export function parseRepo(kind: ProviderKind, input: string): string[] | null {
   return parts.length >= 2 ? parts.slice(0, 2) : null
 }
 
-export function createProvider(c: ProviderConfig): GitProvider {
+export function createProvider(c: ProviderConfig, opts: { allowAnonymous?: boolean } = {}): GitProvider {
   const info = providerInfo(c.kind)
   const parts = parseRepo(c.kind, c.repo)
   if (!parts) throw new GitProviderError(`Enter the repository as ${info.repoHint}.`)
-  if (!c.token.trim()) throw new GitProviderError(`Paste a ${info.label} token first.`)
+  if (!opts.allowAnonymous && !c.token.trim()) throw new GitProviderError(`Paste a ${info.label} token first.`)
   if (c.baseUrl?.trim() && !/^https?:\/\//i.test(c.baseUrl.trim())) throw new GitProviderError('The server address must start with https:// (or http://).')
   const cfg = { ...c, token: c.token.trim(), branch: c.branch.trim() || 'main' }
   switch (c.kind) {

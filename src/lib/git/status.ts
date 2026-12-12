@@ -9,7 +9,7 @@ type Synced = Record<string, { sha: string; at: number; hashes?: Record<string, 
 export function hasLocalChanges(c: Collection, envs: Environment[], link: SyncLink, synced: Synced): boolean {
   const snap = synced[syncKey(c.id, link)]
   if (!snap?.hashes) return false // never synced with these settings → nothing to compare against
-  const now = localFiles(c, envs, { base: link.base.trim(), includeEnvironments: link.includeEnvironments })
+  const now = localFiles(c, envs, { base: link.base.trim(), includeEnvironments: link.includeEnvironments, dir: link.dir })
   const a = Object.keys(now), b = Object.keys(snap.hashes)
   if (a.length !== b.length) return true
   return a.some((p) => snap.hashes![p] !== hashText(now[p]))

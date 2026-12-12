@@ -1775,6 +1775,7 @@ dependencies = [
 name = "inspectman"
 version = "0.2.1"
 dependencies = [
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

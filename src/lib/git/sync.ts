@@ -2,7 +2,12 @@ import type { Collection, Environment } from '@/types/workspace'
 import type { GitProvider, Head } from './providers/types'
 import { collectionToFiles, environmentsToFiles, filesToCollection, filesToEnvironments, mergeLocalEnvValues, mergeLocalSecrets, slug, type Files } from './format'
 
-export interface SyncConfig { base: string; includeEnvironments: boolean }
+export interface SyncConfig {
+  base: string
+  includeEnvironments: boolean
+  /** Exact repository-relative directory of this collection (set when it was imported from Git). */
+  dir?: string
+}
 
 export interface FileDiff { added: string[]; modified: string[]; removed: string[]; same: number }
 
@@ -16,20 +21,24 @@ export function diffFiles(local: Files, remote: Files): FileDiff {
 }
 export const isEmptyDiff = (d: FileDiff) => !d.added.length && !d.modified.length && !d.removed.length
 
-const prefixOf = (base: string) => (base ? base.replace(/^\/+|\/+$/g, '') + '/' : '')
+const trimSlashes = (s: string) => s.replace(/^\/+|\/+$/g, '')
+const prefixOf = (base: string) => (base ? trimSlashes(base) + '/' : '')
 const collectionDir = (c: Collection) => slug(c.name)
+
+/** Remote directory of this collection. Imported collections pin the exact directory; others derive it from the name. */
+const dirOf = (c: Collection, cfg: SyncConfig) => (cfg.dir?.trim() ? trimSlashes(cfg.dir) : prefixOf(cfg.base) + collectionDir(c))
 
 /** Files this collection owns on the remote: its folder, plus environments when enabled. Keys are repo paths. */
 export function localFiles(c: Collection, envs: Environment[], cfg: SyncConfig): Files {
   const p = prefixOf(cfg.base)
-  const f = collectionToFiles(c, { dir: p + collectionDir(c) })
+  const f = collectionToFiles(c, { dir: dirOf(c, cfg) })
   if (cfg.includeEnvironments) Object.assign(f, environmentsToFiles(envs, { dir: p + 'environments' }))
   return f
 }
 
 const ownedByCollection = (path: string, c: Collection, cfg: SyncConfig) => {
   const p = prefixOf(cfg.base)
-  return path.startsWith(p + collectionDir(c) + '/') || (cfg.includeEnvironments && path.startsWith(p + 'environments/'))
+  return path.startsWith(dirOf(c, cfg) + '/') || (cfg.includeEnvironments && path.startsWith(p + 'environments/'))
 }
 
 export interface Remote { head: Head; files: Files; refs: Record<string, string> }
@@ -64,7 +73,7 @@ export interface PullResult { collection: Collection; environments: Environment[
 /** Builds the collection (and environments) from remote files, keeping this machine's secrets. */
 export function pull(pv: Preview, c: Collection, envs: Environment[], cfg: SyncConfig): PullResult {
   const p = prefixOf(cfg.base)
-  const dir = p + collectionDir(c)
+  const dir = dirOf(c, cfg)
   if (!pv.remoteExists) throw new Error(`“${c.name}” isn't on the remote yet (expected ${dir}/inspectman.collection.json). Push it first.`)
   const collection = mergeLocalSecrets(filesToCollection(pv.remote, dir), c)
   const environments = cfg.includeEnvironments ? filesToEnvironments(Object.fromEntries(Object.entries(pv.remote).filter(([k]) => k.startsWith(p + 'environments/')))).map((e) => mergeLocalEnvValues(e, envs.find((x) => x.id === e.id))) : []

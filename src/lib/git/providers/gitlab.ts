@@ -7,7 +7,7 @@ export function gitlabProvider(c: ProviderConfig, path: string): GitProvider {
   const base = trimUrl(c.baseUrl) || 'https://gitlab.com'
   const api = `${base}/api/v4`
   const o = { label: 'GitLab', tokenHelp: 'The token needs the “api” scope (or “write_repository”) and at least Developer access to this project.' }
-  const headers = (json?: boolean) => ({ 'PRIVATE-TOKEN': c.token, ...(json ? { 'Content-Type': 'application/json' } : {}) })
+  const headers = (json?: boolean) => ({ ...(c.token ? { 'PRIVATE-TOKEN': c.token } : {}), ...(json ? { 'Content-Type': 'application/json' } : {}) })
   const proj = `${api}/projects/${encodeURIComponent(path)}`
   const branchUrl = `${proj}/repository/branches/${encodeURIComponent(c.branch)}`
 
@@ -22,6 +22,7 @@ export function gitlabProvider(c: ProviderConfig, path: string): GitProvider {
   return {
     kind: 'gitlab', label: 'GitLab',
     whoAmI: async () => (await http<{ username: string }>(o, `${api}/user`, { headers: headers() })).username,
+    getDefaultBranch: async () => (await http<{ default_branch: string }>(o, proj, { headers: headers() })).default_branch,
     getHead: async () => ({ sha: await tip() }),
     async listJson(head, prefix) {
       const out: Record<string, string> = {}

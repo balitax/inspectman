@@ -7,7 +7,7 @@ export function bitbucketProvider(c: ProviderConfig, workspace: string, repo: st
   const api = 'https://api.bitbucket.org/2.0'
   const o = { label: 'Bitbucket', tokenHelp: 'The token or app password needs “Repositories: Read” and “Write” on this repository.' }
   const auth = c.username?.trim() ? `Basic ${b64(`${c.username.trim()}:${c.token}`)}` : `Bearer ${c.token}`
-  const headers = { Authorization: auth, Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...(c.token ? { Authorization: auth } : {}) }
   const r = `${api}/repositories/${workspace}/${repo}`
 
   const tip = async () => {
@@ -25,6 +25,7 @@ export function bitbucketProvider(c: ProviderConfig, workspace: string, repo: st
       const repoInfo = await http<{ full_name: string }>(o, r, { headers })
       return `access to ${repoInfo.full_name}`
     },
+    getDefaultBranch: async () => (await http<{ mainbranch?: { name?: string } }>(o, r, { headers })).mainbranch?.name || 'main',
     getHead: async () => ({ sha: await tip() }),
     async listJson(head, prefix) {
       const dir = prefix.replace(/\/$/, '')
