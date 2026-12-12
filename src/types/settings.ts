@@ -25,6 +25,8 @@ export interface Settings {
   sendCookies: boolean
   /** 0 = no timeout */
   defaultTimeoutMs: number
+  /** Desktop and extension: announce a newer GitHub release once */
+  notifyUpdates: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -44,4 +46,5 @@ export const DEFAULT_SETTINGS: Settings = {
   responseLayout: 'bottom',
   sendCookies: false,
   defaultTimeoutMs: 0,
+  notifyUpdates: true,
 }

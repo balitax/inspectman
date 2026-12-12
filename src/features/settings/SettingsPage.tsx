@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Check, ExternalLink, RotateCcw } from 'lucide-react'
 import { AiSettings } from './AiSettings'
 import { DataSettings } from './DataSettings'
@@ -5,10 +6,11 @@ import { Tag } from '@/components/ui/Badges'
 import { Button } from '@/components/ui/Button'
 import { Select, Switch } from '@/components/ui/Controls'
 import { cookiesAvailable } from '@/lib/cookies'
-import { isDesktop } from '@/lib/env'
+import { isDesktop, platform } from '@/lib/env'
 import { APP_VERSION, DOCS_URL, GITHUB_URL, IOS_APP_URL, ISSUES_URL, RELEASES_URL, TAGLINE } from '@/lib/constants'
 import { THEMES } from '@/lib/themes'
 import { cn } from '@/lib/utils'
+import { checkNow } from '@/lib/update-check'
 import { useSettingsStore } from '@/stores/settings-store'
 import { toast } from '@/stores/toast-store'
 import type { LandingPage, Settings } from '@/types/settings'
@@ -36,6 +38,17 @@ function Row({ title, hint, badge, children }: { title: string; hint?: string; b
 
 export function SettingsPage() {
   const s = useSettingsStore()
+  const [checking, setChecking] = useState(false)
+  const onCheckUpdates = async () => {
+    setChecking(true)
+    try {
+      const result = await checkNow()
+      if (result === 'current') toast.success(`You’re up to date — v${APP_VERSION}`)
+      else if (result === 'failed') toast.error('Could not check for updates')
+    } finally {
+      setChecking(false)
+    }
+  }
   const toggleRow = (key: keyof Settings & ('compactMode' | 'captureFetch' | 'captureXhr' | 'ignoreStatic' | 'maskAuthorization' | 'maskCookies' | 'maskSensitiveJson' | 'clearOnClose'), title: string, hint: string, badge?: string) => (
     <Row title={title} hint={hint} badge={badge}><Switch label={title} checked={s[key]} onChange={(v) => s.set(key, v)} /></Row>
   )
@@ -110,6 +123,14 @@ export function SettingsPage() {
 
         <Section title="About">
           <Row title="Inspectman Web" hint={TAGLINE}><span className="mono rounded bg-elevated px-2 py-1">v{APP_VERSION}</span></Row>
+          {platform() !== 'web' && (
+            <Row title="Updates" hint="A newer release is announced once, and checked at most once a day.">
+              <div className="flex items-center gap-3">
+                <Button size="sm" disabled={checking} onClick={() => void onCheckUpdates()}>{checking ? 'Checking…' : 'Check now'}</Button>
+                <Switch label="Notify me about new versions" checked={s.notifyUpdates} onChange={(v) => s.set('notifyUpdates', v)} />
+              </div>
+            </Row>
+          )}
           <div className="px-4 py-3 text-xs leading-5 text-muted">
             A developer-first HTTP inspection tool: lightweight, private, and minimal. Build, send and inspect HTTP requests from your browser, like Postman — with collections, environments, mocks and an AI assistant. Requests are sent directly from your browser (subject to CORS) and nothing passes through an Inspectman server. It shares its product identity with the Inspectly iOS app.
           </div>

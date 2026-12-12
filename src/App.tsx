@@ -10,6 +10,7 @@ import { chromeRequestSource, watchNavigation } from '@/adapters/chrome-source'
 import { useApplyAppearance } from '@/hooks/use-theme'
 import { drainInbox, INBOX_KEY } from '@/lib/bridge'
 import { isDevtools, isExtension } from '@/lib/env'
+import { notifyIfUpdate } from '@/lib/update-check'
 import { uid } from '@/lib/utils'
 import { useSettingsStore } from '@/stores/settings-store'
 import { toast } from '@/stores/toast-store'
@@ -54,6 +55,13 @@ export default function App() {
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [go])
+
+  // Installed apps: once a day, quietly offer a newer release from GitHub.
+  useEffect(() => {
+    if (isDevtools) return
+    const t = setTimeout(() => { void notifyIfUpdate() }, 4000)
+    return () => clearTimeout(t)
+  }, [])
 
   return (
     <AppShell>
